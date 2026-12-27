@@ -1511,9 +1511,13 @@ function showLogout(show){
 /* ---------- GitHub API ---------- */
 function apiUrl(path){return 'https://api.github.com/repos/'+encodeURIComponent(cfg.owner)+'/'+encodeURIComponent(cfg.repo)+path}
 function api(method,path,body){
-  return fetch(apiUrl(path),{
-    method:method,
-    headers:{'Accept':'application/vnd.github+json','Authorization':'Bearer '+cfg.token,'X-GitHub-Api-Version':'2022-11-28'},
+  /* GitHub API GET 响应带 Cache-Control: max-age=60，浏览器会缓存；
+     刷新时可能拿到旧 data.json。用时间戳参数 + no-cache 头 + no-store 三重防缓存 */
+  var url=apiUrl(path);
+  if(method==='GET')url+=(url.indexOf('?')<0?'?':'&')+'_ts='+Date.now();
+  return fetch(url,{
+    method:method,cache:'no-store',
+    headers:{'Accept':'application/vnd.github+json','Authorization':'Bearer '+cfg.token,'X-GitHub-Api-Version':'2022-11-28','Cache-Control':'no-cache'},
     body:body?JSON.stringify(body):undefined
   });
 }
@@ -1536,16 +1540,24 @@ function friendlyError(status){
 
 /* ---------- 同步核心 ---------- */
 var origSet=localStorage.setItem.bind(localStorage);
-var BASE_KEY='roxy-workspace-cloud-base'; /* 上次成功同步的云端 updated_at（基线），仅存本机 */
-function baselineTs(){
+var BASE_KEY='roxy-workspace-cloud-base'; /* 上次成功同步基线 {ts,sha}，仅存本机 */
+function baseline(){
   try{
-    var b=+localStorage.getItem(BASE_KEY)||0;
-    if(b)return b;
-    /* 旧版升级：localTs 当时即最后一次同步时间，用作基线 */
-    return localTs();
-  }catch(e){return localTs()}
+    var raw=localStorage.getItem(BASE_KEY);
+    if(raw&&raw.charAt(0)==='{'){var o=JSON.parse(raw);return{ts:+o.ts||0,sha:o.sha||null}}
+    var b=+raw||0;
+    /* 旧版升级：只有时间戳基线，无 sha；localTs 当时即最后一次同步时间 */
+    return{ts:b||localTs(),sha:null};
+  }catch(e){return{ts:localTs(),sha:null}}
 }
-function setBaselineTs(t){try{origSet(BASE_KEY,String(t))}catch(e){}}
+function baselineTs(){return baseline().ts}
+function setBaseline(t,sh){
+  try{
+    var cur=baseline();
+    origSet(BASE_KEY,JSON.stringify({ts:t||cur.ts,sha:sh===undefined?cur.sha:sh}));
+  }catch(e){}
+}
+function setBaselineTs(t){setBaseline(t)}
 function parseMaybe(v){try{return JSON.parse(v)}catch(e){return null}}
 function valueMeaningful(x,depth){
   if(x===null||x===undefined||x===''||x===false)return false;
@@ -1577,7 +1589,7 @@ function packsEqual(a,b){
 function applyCloud(f,note){
   var before=pack();
   applyPack(f.data);
-  setLocalTs(f.cloudTs);setBaselineTs(f.cloudTs);dirty=false;
+  setLocalTs(f.cloudTs);setBaseline(f.cloudTs,f.sha||null);dirty=false;
   if(!packsEqual(before,pack())){
     /* 数据真的变了才刷新，确保界面显示云端内容；刷新后时间戳已对齐，不会循环 */
     if(note)try{sessionStorage.setItem('roxy-cloud-note',note)}catch(e){}
@@ -1615,11 +1627,16 @@ function upload(isRetry){
   uploading=true;dirty=false;
   /* 上传前先看云端：云端比基线新说明别处刚改过，先拉取，绝不覆盖 */
   return fetchFile().then(function(f){
-    if(f.exists&&packMeaningful(f.data)&&!localMeaningful()&&localTs()<=baselineTs()+1000){
+    var base=baseline();
+    var cloudChanged=f.exists&&(base.sha?f.sha!==base.sha:f.cloudTs>base.ts+1000);
+    if(f.exists&&packMeaningful(f.data)&&!localMeaningful()&&localTs()<=base.ts+1000){
       uploading=false;applyCloud(f,'已拉取云端数据');return;
     }
-    if(f.exists&&f.cloudTs>baselineTs()+1000&&!packsEqual(f.data,pack())){
-      uploading=false;applyCloud(f,'云端有新数据，已拉取');return;
+    if(cloudChanged&&!packsEqual(f.data,pack())){
+      /* 云端 sha 变了 = 别处改过。本地若也有未上传修改则提示冲突，绝不互相覆盖 */
+      uploading=false;
+      if(localTs()>base.ts+1000){dirty=true;setStatus('err','两边都有新修改，未覆盖');console.warn('[cloud] conflict: both sides changed');return}
+      applyCloud(f,'云端有新数据，已拉取');return;
     }
     var now=new Date();
     var payload=JSON.stringify({updated_at:now.toISOString(),data:pack()});
@@ -1630,7 +1647,7 @@ function upload(isRetry){
       if(r.ok){
         return r.json().then(function(j){
           sha=j&&j.content?j.content.sha:sha;
-          setLocalTs(now.getTime());setBaselineTs(now.getTime());setStatus('ok','已同步');
+          setLocalTs(now.getTime());setBaseline(now.getTime(),sha);setStatus('ok','已同步');
           if(dirty)scheduleUpload();
         });
       }
@@ -1654,7 +1671,7 @@ function fetchFile(){
     return r.json().then(function(j){
       sha=j.sha;
       var parsed=JSON.parse(b64decode(j.content||''));
-      return{exists:true,cloudTs:new Date(parsed.updated_at||0).getTime()||0,data:parsed.data||{}};
+      return{exists:true,sha:j.sha,cloudTs:new Date(parsed.updated_at||0).getTime()||0,data:parsed.data||{}};
     });
   });
 }
@@ -1667,14 +1684,25 @@ function pull(){
       setStatus('ok','已同步');return;
     }
     var cloudReal=packMeaningful(f.data),localReal=localMeaningful();
-    if(cloudReal&&!localReal&&localTs()<=baselineTs()+1000){applyCloud(f,'已拉取云端数据');return} /* 新设备空数据：无条件拉云端（本地刚删空则 localTs>基线，走上传） */
+    var base=baseline();
+    var localDirty=localTs()>base.ts+1000; /* 本地有未上传修改 */
+    if(cloudReal&&!localReal&&!localDirty){applyCloud(f,'已拉取云端数据');return} /* 新设备空数据：无条件拉云端 */
     if(localReal&&!cloudReal){return upload(false)}                  /* 云端是空包：本地真实数据上传修复 */
     if(!cloudReal&&!localReal){
-      setLocalTs(f.cloudTs);setBaselineTs(f.cloudTs);setStatus('ok','已同步');return;
+      setLocalTs(f.cloudTs);setBaseline(f.cloudTs,f.sha);setStatus('ok','已同步');return;
     }
+    if(packsEqual(f.data,pack())){
+      setLocalTs(Math.max(localTs(),f.cloudTs));setBaseline(f.cloudTs,f.sha);setStatus('ok','已同步');return;
+    }
+    /* 以 sha 为准：云端 sha 与基线不同 = 别处改过，不受两设备时钟偏差影响 */
+    var cloudChanged=base.sha?f.sha!==base.sha:f.cloudTs>base.ts+1000;
+    if(cloudChanged&&localDirty){setStatus('err','两边都有新修改，未覆盖');console.warn('[cloud] conflict on pull');return}
+    if(cloudChanged){applyCloud(f,'已拉取云端数据');return}
+    if(localDirty){return upload(false)}
+    /* sha 未变但内容不同（旧版无 sha 基线等）：退回时间戳判定 */
     if(f.cloudTs>localTs()+1000){applyCloud(f,'已拉取云端数据');return}
     if(localTs()>f.cloudTs+1000){return upload(false)}
-    setBaselineTs(f.cloudTs);setStatus('ok','已同步');
+    setBaseline(f.cloudTs,f.sha);setStatus('ok','已同步');
   }).catch(function(e){
     if(e&&e.status){setStatus('err','同步失败');console.warn('[cloud] pull',e.status)}
     else setStatus('off','离线 · 本地保存');
@@ -1723,6 +1751,17 @@ function init(){
   try{var note=sessionStorage.getItem('roxy-cloud-note');if(note){sessionStorage.removeItem('roxy-cloud-note');setTimeout(function(){setStatus('ok',note)},600)}}catch(e){}
   window.addEventListener('offline',function(){setStatus('off','离线 · 本地保存')});
   window.addEventListener('online',function(){if(connected)pull()});
+  /* 切回窗口/页面重新可见时主动检查云端，实现近实时（节流 5 秒，上传中不打断） */
+  var lastCheck=0;
+  function checkNow(){
+    if(!connected||uploading)return;
+    var now=Date.now();if(now-lastCheck<5000)return;lastCheck=now;
+    if(dirty){scheduleUpload();return}
+    pull();
+  }
+  window.addEventListener('focus',checkNow);
+  document.addEventListener('visibilitychange',function(){if(!document.hidden)checkNow()});
+  window.__roxyCloudCheck=checkNow;
   var saved=loadCfg();
   if(saved){
     cfg=saved;connected=true;showLogout(true);pull();
