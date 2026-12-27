@@ -1438,46 +1438,51 @@ enhanceAll(document);
 </style>
 
 
-<!-- ===== Roxy Workspace 云端同步层 (Supabase) =====
+<!-- ===== Roxy Workspace 云端同步层 (GitHub 私有仓库) =====
   设计说明 / 冲突处理（简单款）：
-  - 全部 localStorage 数据打包成一个 JSON，存 public.workspace_data 一行（每用户一行）。
-  - 登录后拉取：云端 updated_at 比本地时间戳新 -> 云端覆盖本地并刷新页面；
-    本地较新或云端为空 -> 上传本地。之后每次保存防抖 1.5 秒上传。
+  - 全部 localStorage 数据打包成一个 JSON，存私有仓库 roxy-workspace-data 的 data.json。
+  - 通过 GitHub Contents API 读写；token 为 fine-grained PAT（仅该仓库 Contents 读写），
+    只存本机 localStorage（roxy-workspace-github），不上传、不进 data.json。
+  - 连接后拉取：云端 updated_at 比本地时间戳新 -> 云端覆盖本地并刷新页面；
+    本地较新或云端无文件 -> 上传本地。之后每次保存防抖 1.5 秒上传。
   - 不做逐条合并：两台设备同时改，以最后上传的一份为准（整包覆盖）。
-  - CDN 加载失败或断网时自动降级为纯本地模式，数据照常存 localStorage。
+    sha 冲突（409/422）时重新拉取 sha 再推一次。
+  - 断网或 API 不通时自动降级为纯本地模式，数据照常存 localStorage，联网后自动重试。
 -->
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style id="roxy-cloud-sync-style">
 #cloudStatus{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted,#8a8a85);border:1px solid var(--line,#e6e2d8);background:var(--surface,#fff);border-radius:999px;padding:7px 12px;margin-right:8px;vertical-align:middle}
 #cloudStatus .dot{width:8px;height:8px;border-radius:50%;background:#c9a86a;flex:none}
 #cloudStatus.ok .dot{background:#5c8a5e}#cloudStatus.off .dot{background:#b0aca2}#cloudStatus.err .dot{background:#b64d45}
 #cloudLogout{border:1px solid var(--line,#e6e2d8);background:var(--surface,#fff);border-radius:999px;padding:7px 13px;margin-right:8px;cursor:pointer;color:inherit;font-size:12px}
 #cloudLogin{position:fixed;inset:0;z-index:999;background:rgba(28,28,30,.38);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;padding:20px}
-#cloudLogin .card{background:var(--surface,#fff);color:var(--ink,#1d1d1f);border-radius:24px;padding:34px 32px;width:min(380px,100%);box-shadow:0 24px 60px rgba(28,28,30,.22)}
+#cloudLogin .card{background:var(--surface,#fff);color:var(--ink,#1d1d1f);border-radius:24px;padding:34px 32px;width:min(400px,100%);box-shadow:0 24px 60px rgba(28,28,30,.22)}
 #cloudLogin h2{font-family:Georgia,'Songti SC',serif;font-weight:600;margin:0 0 4px;font-size:24px}
-#cloudLogin p{color:var(--muted,#8a8a85);font-size:13px;margin:0 0 20px}
+#cloudLogin p{color:var(--muted,#8a8a85);font-size:13px;margin:0 0 20px;line-height:1.6}
+#cloudLogin label{display:block;font-size:12px;color:var(--muted,#8a8a85);margin:0 0 5px}
 #cloudLogin input{width:100%;box-sizing:border-box;padding:12px 14px;margin-bottom:12px;border:1px solid var(--line,#e6e2d8);border-radius:12px;background:transparent;color:inherit;font-size:14px}
 #cloudLogin input:focus{outline:none;border-color:#c9a86a;box-shadow:0 0 0 3px rgba(201,168,106,.25)}
 #cloudLogin .primary{width:100%;padding:12px;border:none;border-radius:999px;background:#1d1d1f;color:#fff;font-size:14px;cursor:pointer}
 #cloudLogin .primary:disabled{opacity:.5;cursor:default}
 #cloudLogin .alt{display:block;width:100%;margin-top:12px;background:none;border:none;color:var(--muted,#8a8a85);font-size:13px;cursor:pointer}
-#cloudLogin .msg{font-size:13px;margin-top:12px;min-height:18px;color:#b64d45}
+#cloudLogin .msg{font-size:13px;margin-top:12px;min-height:18px;color:#b64d45;line-height:1.5}
 #cloudLogin .msg.ok{color:#5c8a5e}
 </style>
 <script id="roxy-cloud-sync">
 (function(){
 'use strict';
-var SUPABASE_URL='https://vmbgkmvgryfcfovgudm.supabase.co';
-var SUPABASE_KEY='sb_publishable_ie6-c9FYzusBgo-gUjaI9A_lQnuc9aw'; /* publishable 公开密钥，可放前端；数据安全靠 RLS */
 var KEYS=['roxy-workspace-v1','roxy-workspace-dash','roxy-workspace-news','roxy-workspace-theme','roxy-workspace-sidebar'];
 var TS_KEY='roxy-workspace-cloud-ts';
-var sb=null,user=null,applying=false,uploadTimer=null,mode='login';
+var CFG_KEY='roxy-workspace-github'; /* {owner,repo,token}，仅存本机，永不上传 */
+var DEFAULT_OWNER='ROXY020712',DEFAULT_REPO='roxy-workspace-data',FILE_PATH='data.json';
+var cfg=null,connected=false,sha=null,applying=false,uploadTimer=null,uploading=false,dirty=false;
 
 function el(id){return document.getElementById(id)}
 function localTs(){try{return +localStorage.getItem(TS_KEY)||0}catch(e){return 0}}
-function setLocalTs(t){try{localStorage.setItem(TS_KEY,String(t))}catch(e){}}
+function setLocalTs(t){try{origSet(TS_KEY,String(t))}catch(e){}}
 function pack(){var o={};KEYS.forEach(function(k){try{var v=localStorage.getItem(k);if(v!==null)o[k]=v}catch(e){}});return o}
-function applyPack(o){applying=true;try{KEYS.forEach(function(k){if(o&&typeof o[k]==='string')localStorage.setItem(k,o[k])})}catch(e){}applying=false}
+function applyPack(o){applying=true;try{KEYS.forEach(function(k){if(o&&typeof o[k]==='string')origSet(k,o[k])})}catch(e){}applying=false}
+function loadCfg(){try{var c=JSON.parse(localStorage.getItem(CFG_KEY)||'null');return c&&c.token?c:null}catch(e){return null}}
+function saveCfg(c){try{origSet(CFG_KEY,JSON.stringify(c))}catch(e){}}
 
 function statusEl(){
   var s=el('cloudStatus');if(s)return s;
@@ -1496,108 +1501,158 @@ function showLogout(show){
   var b=el('cloudLogout');
   if(show&&!b){
     var host=document.querySelector('.topBtns');if(!host)return;
-    b=document.createElement('button');b.id='cloudLogout';b.type='button';b.textContent='登出';
-    b.onclick=function(){if(sb)sb.auth.signOut().then(function(){location.reload()})};
+    b=document.createElement('button');b.id='cloudLogout';b.type='button';b.textContent='断开同步';
+    b.onclick=function(){try{localStorage.removeItem(CFG_KEY)}catch(e){}location.reload()};
     var s=el('cloudStatus');host.insertBefore(b,s?s.nextSibling:host.firstChild);
   }else if(!show&&b){b.remove()}
 }
 
-/* 监听本地写入 -> 防抖上传（覆盖 save()/dashPrefsSave()/主题切换等所有写入口） */
+/* ---------- GitHub API ---------- */
+function apiUrl(path){return 'https://api.github.com/repos/'+encodeURIComponent(cfg.owner)+'/'+encodeURIComponent(cfg.repo)+path}
+function api(method,path,body){
+  return fetch(apiUrl(path),{
+    method:method,
+    headers:{'Accept':'application/vnd.github+json','Authorization':'Bearer '+cfg.token,'X-GitHub-Api-Version':'2022-11-28'},
+    body:body?JSON.stringify(body):undefined
+  });
+}
+function b64encode(str){
+  var bytes=new TextEncoder().encode(str),bin='';
+  for(var i=0;i<bytes.length;i+=0x8000)bin+=String.fromCharCode.apply(null,bytes.subarray(i,i+0x8000));
+  return btoa(bin);
+}
+function b64decode(b64){
+  var bin=atob(b64.replace(/\s/g,'')),bytes=new Uint8Array(bin.length);
+  for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+}
+function friendlyError(status){
+  if(status===401)return 'token 无效或已过期，请检查后重新粘贴';
+  if(status===403)return 'token 权限不足：请确认它对数据仓库有 Contents 读写权限';
+  if(status===404)return '找不到仓库：请确认私有仓库已建好，且 token 授权了这个仓库';
+  return 'GitHub 返回错误（'+status+'），稍后再试';
+}
+
+/* ---------- 同步核心 ---------- */
 var origSet=localStorage.setItem.bind(localStorage);
 localStorage.setItem=function(k,v){
   origSet(k,v);
   if(applying||KEYS.indexOf(k)<0)return;
   setLocalTs(Date.now());
-  if(user)scheduleUpload();
+  if(connected)scheduleUpload();
 };
 function scheduleUpload(){
-  setStatus('','同步中…');
+  dirty=true;setStatus('','同步中…');
   clearTimeout(uploadTimer);
   uploadTimer=setTimeout(upload,1500);
 }
-function upload(){
-  if(!sb||!user)return;
+function upload(isRetry){
+  if(!connected||uploading)return Promise.resolve();
+  uploading=true;dirty=false;
   var now=new Date();
-  sb.from('workspace_data').upsert({user_id:user.id,data:pack(),updated_at:now.toISOString()})
-    .then(function(r){
-      if(r.error){setStatus('err','同步失败');console.warn('[cloud]',r.error.message)}
-      else{setLocalTs(now.getTime());setStatus('ok','已同步')}
-    },function(){setStatus('off','离线 · 本地保存')});
+  var payload=JSON.stringify({updated_at:now.toISOString(),data:pack()});
+  var body={message:'sync workspace data',content:b64encode(payload)};
+  if(sha)body.sha=sha;
+  return api('PUT','/contents/'+FILE_PATH,body).then(function(r){
+    uploading=false;
+    if(r.ok){
+      return r.json().then(function(j){
+        sha=j&&j.content?j.content.sha:sha;
+        setLocalTs(now.getTime());setStatus('ok','已同步');
+        if(dirty)scheduleUpload();
+      });
+    }
+    if((r.status===409||r.status===422)&&!isRetry){
+      /* sha 冲突：别处刚更新过，重新拿 sha 再推一次（本地为准） */
+      return fetchFile().then(function(){return upload(true)});
+    }
+    setStatus('err','同步失败');console.warn('[cloud] upload',r.status);
+  },function(){
+    uploading=false;dirty=true;setStatus('off','离线 · 本地保存');
+  });
+}
+function fetchFile(){
+  /* 返回 {exists, cloudTs, data}；文件不存在 exists=false */
+  return api('GET','/contents/'+FILE_PATH).then(function(r){
+    if(r.status===404){sha=null;return{exists:false}}
+    if(!r.ok)throw{status:r.status};
+    return r.json().then(function(j){
+      sha=j.sha;
+      var parsed=JSON.parse(b64decode(j.content||''));
+      return{exists:true,cloudTs:new Date(parsed.updated_at||0).getTime()||0,data:parsed.data||{}};
+    });
+  });
 }
 function pull(){
+  if(!connected)return;
   setStatus('','同步中…');
-  sb.from('workspace_data').select('data,updated_at').eq('user_id',user.id).maybeSingle()
-    .then(function(r){
-      if(r.error){setStatus('err','同步失败');console.warn('[cloud]',r.error.message);return}
-      if(!r.data){upload();return}                       /* 云端为空 -> 上传本地 */
-      var cloudTs=new Date(r.data.updated_at).getTime();
-      if(cloudTs>localTs()+1000){                        /* 云端较新 -> 覆盖本地并刷新 */
-        applyPack(r.data.data);setLocalTs(cloudTs);
-        if(!sessionStorage.getItem('roxy-cloud-pulled')){
-          sessionStorage.setItem('roxy-cloud-pulled','1');location.reload();return;
-        }
-        setStatus('ok','已同步');
-      }else if(localTs()>cloudTs+1000){upload()}         /* 本地较新 -> 上传 */
-      else setStatus('ok','已同步');
-    },function(){setStatus('off','离线 · 本地保存')});
+  fetchFile().then(function(f){
+    if(!f.exists){upload();return}                    /* 云端无文件 -> 创建上传 */
+    if(f.cloudTs>localTs()+1000){                      /* 云端较新 -> 覆盖本地并刷新 */
+      applyPack(f.data);setLocalTs(f.cloudTs);
+      if(!sessionStorage.getItem('roxy-cloud-pulled')){
+        sessionStorage.setItem('roxy-cloud-pulled','1');location.reload();return;
+      }
+      setStatus('ok','已同步');
+    }else if(localTs()>f.cloudTs+1000){upload()}       /* 本地较新 -> 上传 */
+    else setStatus('ok','已同步');
+  },function(e){
+    if(e&&e.status){setStatus('err','同步失败');console.warn('[cloud] pull',e.status)}
+    else setStatus('off','离线 · 本地保存');
+  });
 }
 
+/* ---------- 连接 ---------- */
+function connect(owner,repo,token){
+  cfg={owner:owner,repo:repo,token:token};
+  return api('GET','').then(function(r){
+    if(!r.ok)throw{status:r.status};
+    saveCfg(cfg);connected=true;showLogout(true);
+    pull();
+  });
+}
 function loginCard(){
   if(el('cloudLogin'))return;
+  var saved=loadCfg();
   var w=document.createElement('div');w.id='cloudLogin';
-  w.innerHTML='<div class="card"><h2>Roxy 的工作台</h2><p>登录后手机和电脑自动同步</p>'
-    +'<input id="clEmail" type="email" placeholder="邮箱" autocomplete="email">'
-    +'<input id="clPass" type="password" placeholder="密码" autocomplete="current-password">'
-    +'<button class="primary" id="clGo">登录</button>'
-    +'<button class="alt" id="clSwitch">没有账号？注册一个</button>'
+  w.innerHTML='<div class="card"><h2>Roxy 的工作台</h2>'
+    +'<p>用 GitHub 私有仓库同步，手机和电脑自动一致。token 只保存在这台设备上，不会上传。</p>'
+    +'<label>GitHub 用户名</label><input id="clOwner" value="'+(saved?saved.owner:DEFAULT_OWNER)+'" autocomplete="username">'
+    +'<label>数据仓库（私有）</label><input id="clRepo" value="'+(saved?saved.repo:DEFAULT_REPO)+'">'
+    +'<label>GitHub token（fine-grained，仅该仓库 Contents 读写）</label>'
+    +'<input id="clToken" type="password" placeholder="github_pat_…" autocomplete="off">'
+    +'<button class="primary" id="clGo">连接并同步</button>'
     +'<button class="alt" id="clLocal">先用本地模式（不同步）</button>'
     +'<div class="msg" id="clMsg"></div></div>';
   document.body.appendChild(w);
   function msg(t,ok){var m=el('clMsg');m.textContent=t;m.className='msg'+(ok?' ok':'')}
-  el('clSwitch').onclick=function(){
-    mode=mode==='login'?'signup':'login';
-    el('clGo').textContent=mode==='login'?'登录':'注册';
-    el('clSwitch').textContent=mode==='login'?'没有账号？注册一个':'已有账号？去登录';
-    msg('');
-  };
-  el('clLocal').onclick=function(){w.remove();setStatus('off','本地模式 · 未登录')};
-  el('clPass').addEventListener('keydown',function(e){if(e.key==='Enter')el('clGo').click()});
+  el('clLocal').onclick=function(){w.remove();setStatus('off','本地模式 · 未连接')};
+  el('clToken').addEventListener('keydown',function(e){if(e.key==='Enter')el('clGo').click()});
   el('clGo').onclick=function(){
-    var email=el('clEmail').value.trim(),pass=el('clPass').value;
-    if(!email||!pass){msg('邮箱和密码都要填');return}
-    el('clGo').disabled=true;msg(mode==='login'?'登录中…':'注册中…',true);
-    var p=mode==='login'
-      ?sb.auth.signInWithPassword({email:email,password:pass})
-      :sb.auth.signUp({email:email,password:pass});
-    p.then(function(r){
+    var owner=el('clOwner').value.trim(),repo=el('clRepo').value.trim(),token=el('clToken').value.trim();
+    if(!owner||!repo||!token){msg('用户名、仓库名和 token 都要填');return}
+    el('clGo').disabled=true;msg('连接中…',true);
+    connect(owner,repo,token).then(function(){w.remove()},function(e){
       el('clGo').disabled=false;
-      if(r.error){msg(r.error.message);return}
-      if(mode==='signup'&&!(r.data&&r.data.session)){
-        msg('注册成功，去邮箱点确认链接，然后回来登录',true);return;
-      }
-      w.remove(); /* onAuthStateChange 会接管拉取 */
-    },function(){el('clGo').disabled=false;msg('网络连不上，稍后再试')});
+      msg(e&&e.status?friendlyError(e.status):'网络连不上 GitHub，请检查网络后重试');
+    });
   };
 }
 
 function init(){
-  statusEl();setStatus('','连接中…');
-  if(!window.supabase||!window.supabase.createClient){
-    setStatus('off','离线 · 本地模式');return;   /* CDN 加载失败降级 */
-  }
-  sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
-  sb.auth.onAuthStateChange(function(ev,session){
-    user=session?session.user:null;
-    showLogout(!!user);
-    if(user){var c=el('cloudLogin');if(c)c.remove();pull()}
-    else setStatus('off','未登录 · 本地模式');
-  });
-  sb.auth.getSession().then(function(r){
-    if(!(r.data&&r.data.session))loginCard();
-  },function(){setStatus('off','离线 · 本地模式')});
+  statusEl();
   window.addEventListener('offline',function(){setStatus('off','离线 · 本地保存')});
-  window.addEventListener('online',function(){if(user)pull()});
+  window.addEventListener('online',function(){if(connected)pull()});
+  var saved=loadCfg();
+  if(saved){
+    cfg=saved;connected=true;showLogout(true);pull();
+  }else{
+    setStatus('off','未连接 · 本地模式');
+    loginCard();
+  }
 }
+window.__roxyCloud={pull:pull,upload:function(){return upload(false)},connect:connect,
+  get connected(){return connected},get sha(){return sha}};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);
 else init();
 })();
