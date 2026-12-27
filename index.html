@@ -1512,12 +1512,13 @@ function showLogout(show){
 function apiUrl(path){return 'https://api.github.com/repos/'+encodeURIComponent(cfg.owner)+'/'+encodeURIComponent(cfg.repo)+path}
 function api(method,path,body){
   /* GitHub API GET 响应带 Cache-Control: max-age=60，浏览器会缓存；
-     刷新时可能拿到旧 data.json。用时间戳参数 + no-cache 头 + no-store 三重防缓存 */
+     刷新时可能拿到旧 data.json。用时间戳参数 + no-store 防缓存。注意：不能加 Cache-Control 自定义头，
+     它不在 GitHub API 的 CORS 允许头内，会触发预检失败导致 fetch 报错走离线 */
   var url=apiUrl(path);
   if(method==='GET')url+=(url.indexOf('?')<0?'?':'&')+'_ts='+Date.now();
   return fetch(url,{
     method:method,cache:'no-store',
-    headers:{'Accept':'application/vnd.github+json','Authorization':'Bearer '+cfg.token,'X-GitHub-Api-Version':'2022-11-28','Cache-Control':'no-cache'},
+    headers:{'Accept':'application/vnd.github+json','Authorization':'Bearer '+cfg.token,'X-GitHub-Api-Version':'2022-11-28'},
     body:body?JSON.stringify(body):undefined
   });
 }
