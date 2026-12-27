@@ -1438,24 +1438,29 @@ enhanceAll(document);
 </style>
 
 
-<!-- ===== Roxy Workspace 云端同步层 (GitHub 私有仓库) =====
-  设计说明 / 冲突处理（简单款）：
-  - 全部 localStorage 数据打包成一个 JSON，存私有仓库 roxy-workspace-data 的 data.json。
-  - 通过 GitHub Contents API 读写；token 为 fine-grained PAT（仅该仓库 Contents 读写），
-    只存本机 localStorage（roxy-workspace-github），不上传、不进 data.json。
-  - 连接后拉取：本地为空/种子而云端有真实数据时无条件拉云端，绝不上传空包覆盖；
-    两边都有真实数据时按 updated_at 取新。空种子写入不刷新本地时间戳。
-    上传前先查云端，云端比上次同步基线新则先拉取。之后每次保存先落盘 pending 标记、防抖 0.8 秒上传，上传以 PUT 成功+回读校验为准，失败明示原因并重试；立即同步先上传再拉取。
-  - 不做逐条合并：两台设备同时改，以最后上传的一份为准（整包覆盖）。
-    sha 冲突（409/422）时重新做上传前检查：云端更新则拉取，否则拿新 sha 再推。
-  - 断网或 API 不通时自动降级为纯本地模式，数据照常存 localStorage，联网后自动重试。
+<!-- ===== Roxy Workspace 云端同步层 (GitHub 私有仓库) · 极简版 =====
+  规则只有三条，没有基线/dirty/冲突/内容比对逻辑：
+  1. 本地数据一写入 → 300ms 防抖后全量 PUT 到 data.json（PUT 前 GET 拿最新 sha）。
+  2. 页面打开/刷新/focus → GET 云端；云端 updated_at 比本机 lastSyncTs 新、
+     且本机没有待上传修改时，应用云端并刷新界面；否则不动。
+  3. 立即同步：先查云端（云端更新且本机无待上传则拉取），否则 PUT 本地再 GET 回读校验。
+  成功状态带方向和时间；失败状态显示 HTTP 状态码 + GitHub 返回 message 原文，绝不静默。
+  点状态胶囊可展开最近同步日志。token 只存本机，不上传。
+  注意：GitHub API 请求不得带 Cache-Control 自定义头（不在 CORS 允许头内，
+  会触发预检失败）；防缓存只用 URL 时间戳参数 _ts。
 -->
 <style id="roxy-cloud-sync-style">
-#cloudStatus{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted,#8a8a85);border:1px solid var(--line,#e6e2d8);background:var(--surface,#fff);border-radius:999px;padding:7px 12px;margin-right:8px;vertical-align:middle}
+#cloudStatus{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted,#8a8a85);border:1px solid var(--line,#e6e2d8);background:var(--surface,#fff);border-radius:999px;padding:7px 12px;margin-right:8px;vertical-align:middle;cursor:pointer;max-width:46vw}
 #cloudStatus .dot{width:8px;height:8px;border-radius:50%;background:#c9a86a;flex:none}
 #cloudStatus.ok .dot{background:#5c8a5e}#cloudStatus.off .dot{background:#b0aca2}#cloudStatus.err .dot{background:#b64d45}
-#cloudSyncNow{border:1px solid var(--line,#e6e2d8);background:var(--surface,#fff);border-radius:999px;padding:7px 13px;margin-right:8px;cursor:pointer;color:inherit;font-size:12px}
-#cloudLogout{border:1px solid var(--line,#e6e2d8);background:var(--surface,#fff);border-radius:999px;padding:7px 13px;margin-right:8px;cursor:pointer;color:inherit;font-size:12px}
+#cloudStatus .txt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#cloudSyncNow,#cloudRetry,#cloudLogout{border:1px solid var(--line,#e6e2d8);background:var(--surface,#fff);border-radius:999px;padding:7px 13px;margin-right:8px;cursor:pointer;color:inherit;font-size:12px}
+#cloudRetry{border-color:#b64d45;color:#b64d45}
+#cloudLog{position:fixed;top:64px;right:16px;z-index:1000;width:min(420px,calc(100vw - 32px));max-height:60vh;overflow:auto;background:var(--surface,#fff);color:var(--ink,#1d1d1f);border:1px solid var(--line,#e6e2d8);border-radius:16px;box-shadow:0 18px 44px rgba(28,28,30,.18);padding:14px 16px;font-size:12px;line-height:1.7}
+#cloudLog h3{margin:0 0 8px;font-size:13px}
+#cloudLog .row{border-top:1px solid var(--line,#e6e2d8);padding:6px 0;word-break:break-all}
+#cloudLog .row:first-of-type{border-top:none}
+#cloudLog .muted{color:var(--muted,#8a8a85)}
 #cloudLogin{position:fixed;inset:0;z-index:999;background:rgba(28,28,30,.38);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;padding:20px}
 #cloudLogin .card{background:var(--surface,#fff);color:var(--ink,#1d1d1f);border-radius:24px;padding:34px 32px;width:min(400px,100%);box-shadow:0 24px 60px rgba(28,28,30,.22)}
 #cloudLogin h2{font-family:Georgia,'Songti SC',serif;font-weight:600;margin:0 0 4px;font-size:24px}
@@ -1473,352 +1478,301 @@ enhanceAll(document);
 (function(){
 'use strict';
 var KEYS=['roxy-workspace-v1','roxy-workspace-dash','roxy-workspace-news','roxy-workspace-theme','roxy-workspace-sidebar'];
-var TS_KEY='roxy-workspace-cloud-ts';
-var CFG_KEY='roxy-workspace-github'; /* {owner,repo,token}，仅存本机，永不上传 */
-var PENDING_KEY='roxy-workspace-cloud-pending'; /* 本机有未上传修改，持久化，刷新/重开不丢 */
+var CFG_KEY='roxy-workspace-github';        /* {owner,repo,token}，仅存本机，永不上传 */
+var TS_KEY='roxy-workspace-cloud-ts';       /* lastSyncTs：上次成功上传/拉取的包 updated_at */
+var PENDING_KEY='roxy-workspace-cloud-pending'; /* '1'=本机有待上传修改（持久化，刷新不丢） */
+var LOG_KEY='roxy-workspace-cloud-log';
+var DEVICE_KEY='roxy-workspace-device';
 var DEFAULT_OWNER='ROXY020712',DEFAULT_REPO='roxy-workspace-data',FILE_PATH='data.json';
-var cfg=null,connected=false,sha=null,applying=false,uploadTimer=null,retryTimer=null,uploading=false,uploadPromise=null,dirty=false;
+var origSet=localStorage.setItem.bind(localStorage);
+var cfg=null,connected=false,ready=false,applying=false;
+var uploading=false,uploadAgain=false,uploadTimer=null,writeSeq=0,lastCheck=0;
 
 function el(id){return document.getElementById(id)}
-function localTs(){try{return +localStorage.getItem(TS_KEY)||0}catch(e){return 0}}
-function setLocalTs(t){try{origSet(TS_KEY,String(t))}catch(e){}}
-function pack(){var o={};KEYS.forEach(function(k){try{var v=localStorage.getItem(k);if(v!==null)o[k]=v}catch(e){}});return o}
-function applyPack(o){applying=true;try{KEYS.forEach(function(k){if(o&&typeof o[k]==='string')origSet(k,o[k]);else if(k==='roxy-workspace-v1'||k==='roxy-workspace-news')localStorage.removeItem(k)})}catch(e){}applying=false}
-function loadCfg(){try{var c=JSON.parse(localStorage.getItem(CFG_KEY)||'null');return c&&c.token?c:null}catch(e){return null}}
-function saveCfg(c){try{origSet(CFG_KEY,JSON.stringify(c))}catch(e){}}
-function pending(){try{return localStorage.getItem(PENDING_KEY)==='1'}catch(e){return dirty}}
-function setPending(v){
-  dirty=!!v;
-  try{if(v)origSet(PENDING_KEY,'1');else localStorage.removeItem(PENDING_KEY)}catch(e){}
+function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
+function lastSyncTs(){return +lsGet(TS_KEY)||0}
+function setLastSyncTs(t){try{origSet(TS_KEY,String(t))}catch(e){}}
+function pending(){return lsGet(PENDING_KEY)==='1'}
+function setPending(v){try{if(v)origSet(PENDING_KEY,'1');else localStorage.removeItem(PENDING_KEY)}catch(e){}}
+function pack(){var o={};KEYS.forEach(function(k){var v=lsGet(k);if(v!==null)o[k]=v});return o}
+function deviceMark(){
+  var id=lsGet(DEVICE_KEY);
+  if(!id){id=Math.random().toString(36).slice(2,8);try{origSet(DEVICE_KEY,id)}catch(e){}}
+  return (/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)?'mobile':'desktop')+'-'+id;
+}
+function taskCount(data){
+  try{var m=JSON.parse(data&&data['roxy-workspace-v1']||'null');if(m&&Array.isArray(m.tasks))return m.tasks.length}catch(e){}
+  return null;
+}
+function fmtTime(t){var d=new Date(t||Date.now());function z(n){return(n<10?'0':'')+n}return z(d.getHours())+':'+z(d.getMinutes())+':'+z(d.getSeconds())}
+
+/* ---------- 同步日志（点状态胶囊展开，方便截图诊断） ---------- */
+function readLog(){try{return JSON.parse(lsGet(LOG_KEY)||'[]')}catch(e){return[]}}
+function log(dir,http,msg){
+  var arr=readLog();
+  arr.unshift({t:Date.now(),dir:dir,http:http||'',msg:String(msg||'')});
+  arr=arr.slice(0,12);
+  try{origSet(LOG_KEY,JSON.stringify(arr))}catch(e){}
+  renderLog();
+}
+function renderLog(){
+  var p=el('cloudLog');if(!p||p.style.display==='none')return;
+  var arr=readLog();
+  var html='<h3>最近同步日志</h3>';
+  if(!arr.length)html+='<div class="row muted">还没有记录</div>';
+  arr.forEach(function(r){
+    html+='<div class="row">'+fmtTime(r.t)+' · '+r.dir+(r.http?' · HTTP '+r.http:'')
+      +(r.msg?'<br><span class="muted">'+r.msg.replace(/</g,'&lt;')+'</span>':'')+'</div>';
+  });
+  p.innerHTML=html;
+}
+function toggleLog(){
+  var p=el('cloudLog');
+  if(!p){p=document.createElement('div');p.id='cloudLog';document.body.appendChild(p)}
+  p.style.display=p.style.display==='none'||!p.style.display?'block':'none';
+  renderLog();
 }
 
+/* ---------- 状态胶囊与按钮 ---------- */
 function statusEl(){
   var s=el('cloudStatus');if(s)return s;
   var host=document.querySelector('.topBtns');if(!host)return null;
-  s=document.createElement('span');s.id='cloudStatus';
+  s=document.createElement('span');s.id='cloudStatus';s.title='点击查看同步日志';
   s.innerHTML='<span class="dot"></span><span class="txt"></span>';
+  s.onclick=toggleLog;
   host.insertBefore(s,host.firstChild);
   return s;
 }
-function fmtTime(t){if(!t)return'';var d=new Date(t);function z(n){return(n<10?'0':'')+n}return z(d.getHours())+':'+z(d.getMinutes())+':'+z(d.getSeconds())}
 function setStatus(kind,text){
   var s=statusEl();if(!s)return;
-  s.className=kind==='ok'?'ok':kind==='err'?'err':kind==='off'?'off':'';
+  s.className=kind||'';
   s.querySelector('.txt').textContent=text;
-  s.title=text;
 }
-/* 成功状态必须带方向和真实完成时间，绝不用基线时间冒充 */
-function okStatus(dir){
-  var label=dir==='up'?'已上传':dir==='down'?'已拉取':'已同步';
-  setStatus('ok',label+' · '+fmtTime(Date.now()));
-}
-function failStatus(reason){
-  setStatus('err','同步失败：'+reason+(pending()?'（本机修改已保留，待重试）':''));
-}
-function showSyncNow(show){
-  var b=el('cloudSyncNow');
+function showRetry(show){
+  var b=el('cloudRetry');
   if(show&&!b){
     var host=document.querySelector('.topBtns');if(!host)return;
-    b=document.createElement('button');b.id='cloudSyncNow';b.type='button';b.textContent='立即同步';
-    b.title='先上传本机未同步修改，再拉取云端最新数据';
+    b=document.createElement('button');b.id='cloudRetry';b.type='button';b.textContent='重试上传';
+    b.onclick=function(){upload()};
+    var s=el('cloudSyncNow');host.insertBefore(b,s?s.nextSibling:host.firstChild);
+  }else if(!show&&b){b.remove()}
+}
+function showButtons(show){
+  var host=document.querySelector('.topBtns');if(!host)return;
+  if(show&&!el('cloudSyncNow')){
+    var b=document.createElement('button');b.id='cloudSyncNow';b.type='button';b.textContent='立即同步';
     b.onclick=function(){forceSync()};
     var s=el('cloudStatus');host.insertBefore(b,s?s.nextSibling:host.firstChild);
-  }else if(!show&&b){b.remove()}
-}
-function showLogout(show){
-  showSyncNow(show);
-  var b=el('cloudLogout');
-  if(show&&!b){
-    var host=document.querySelector('.topBtns');if(!host)return;
-    b=document.createElement('button');b.id='cloudLogout';b.type='button';b.textContent='断开同步';
-    b.onclick=function(){try{localStorage.removeItem(CFG_KEY)}catch(e){}location.reload()};
-    var s=el('cloudStatus');host.insertBefore(b,s?s.nextSibling:host.firstChild);
-  }else if(!show&&b){b.remove()}
+  }
+  if(show&&!el('cloudLogout')){
+    var l=document.createElement('button');l.id='cloudLogout';l.type='button';l.textContent='断开同步';
+    l.onclick=function(){
+      try{localStorage.removeItem(CFG_KEY);localStorage.removeItem(TS_KEY);localStorage.removeItem(PENDING_KEY)}catch(e){}
+      location.reload();
+    };
+    var s2=el('cloudSyncNow');host.insertBefore(l,s2?s2.nextSibling:host.firstChild);
+  }
+  if(!show){['cloudSyncNow','cloudLogout','cloudRetry'].forEach(function(id){var x=el(id);if(x)x.remove()})}
 }
 
 /* ---------- GitHub API ---------- */
 function apiUrl(path){return 'https://api.github.com/repos/'+encodeURIComponent(cfg.owner)+'/'+encodeURIComponent(cfg.repo)+path}
 function api(method,path,body){
-  /* GitHub API GET 响应带 Cache-Control: max-age=60，浏览器会缓存；
-     用时间戳参数 + no-store 防缓存。注意：不能加 Cache-Control 自定义头，
-     它不在 GitHub API 的 CORS 允许头内，会触发预检失败导致 fetch 报错走离线 */
   var url=apiUrl(path);
-  if(method==='GET')url+=(url.indexOf('?')<0?'?':'&')+'_ts='+Date.now();
+  if(method==='GET')url+=(url.indexOf('?')<0?'?':'&')+'_ts='+Date.now(); /* 防缓存只用 _ts，绝不加 Cache-Control 头 */
   var bodyStr=body?JSON.stringify(body):undefined;
   return fetch(url,{
     method:method,cache:'no-store',
-    /* 切后台/锁屏时尽量把已发出的请求送完；keepalive 有 64KB 上限，大包不用 */
     keepalive:!!bodyStr&&bodyStr.length<60000,
     headers:{'Accept':'application/vnd.github+json','Authorization':'Bearer '+cfg.token,'X-GitHub-Api-Version':'2022-11-28'},
     body:bodyStr
   });
 }
-/* 中文安全 base64：先 TextEncoder 转 UTF-8 字节再 btoa，直接 btoa 中文会抛错 */
 function b64encode(str){
   var bytes=new TextEncoder().encode(str),bin='';
   for(var i=0;i<bytes.length;i+=0x8000)bin+=String.fromCharCode.apply(null,bytes.subarray(i,i+0x8000));
   return btoa(bin);
 }
 function b64decode(b64){
-  var bin=atob(b64.replace(/\s/g,'')),bytes=new Uint8Array(bin.length);
+  var bin=atob(String(b64||'').replace(/\s/g,'')),bytes=new Uint8Array(bin.length);
   for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
   return new TextDecoder().decode(bytes);
 }
-function friendlyError(status){
-  if(status===401)return 'token 无效或已过期（401），请检查后重新粘贴';
-  if(status===403)return 'token 权限不足（403），请确认它对数据仓库有 Contents 读写权限';
-  if(status===404)return '找不到仓库（404），请确认私有仓库已建好且 token 授权了这个仓库';
-  if(status===409||status===422)return '云端版本冲突（'+status+'）';
-  return 'GitHub 返回错误（'+status+'）';
-}
-function errReason(e){
-  if(e&&e.status)return friendlyError(e.status);
-  if(e&&e.verify)return '上传后校验未通过，云端数据与本机不一致';
-  return '网络连不上 GitHub';
-}
-
-/* ---------- 同步核心 ---------- */
-var origSet=localStorage.setItem.bind(localStorage);
-var BASE_KEY='roxy-workspace-cloud-base'; /* 上次成功同步基线 {ts,sha}，仅存本机 */
-function baseline(){
-  try{
-    var raw=localStorage.getItem(BASE_KEY);
-    if(raw&&raw.charAt(0)==='{'){var o=JSON.parse(raw);return{ts:+o.ts||0,sha:o.sha||null}}
-    var b=+raw||0;
-    return{ts:b||localTs(),sha:null};
-  }catch(e){return{ts:localTs(),sha:null}}
-}
-function setBaseline(t,sh){
-  try{
-    var cur=baseline();
-    origSet(BASE_KEY,JSON.stringify({ts:t||cur.ts,sha:sh===undefined?cur.sha:sh}));
-  }catch(e){}
-}
-function parseMaybe(v){try{return JSON.parse(v)}catch(e){return null}}
-function valueMeaningful(x,depth){
-  if(x===null||x===undefined||x===''||x===false)return false;
-  if(Array.isArray(x))return x.length>0;
-  if(typeof x==='object'){
-    if((depth||0)>6)return false;
-    return Object.keys(x).some(function(k){
-      if(k==='lang')return false;
-      return valueMeaningful(x[k],(depth||0)+1);
-    });
-  }
-  return true;
-}
-/* 真实数据 = 主数据或要闻非空；主题/侧边栏/横幅偏好单独存在不算，避免新设备空种子覆盖云端 */
-function packMeaningful(p){
-  if(!p)return false;
-  var main=parseMaybe(p['roxy-workspace-v1']);
-  if(main&&valueMeaningful(main))return true;
-  var news=parseMaybe(p['roxy-workspace-news']);
-  return Array.isArray(news)&&news.length>0;
-}
-function localMeaningful(){return packMeaningful(pack())}
-function packsEqual(a,b){
-  a=a||{};b=b||{};
-  var ka=Object.keys(a).sort(),kb=Object.keys(b).sort();
-  if(ka.length!==kb.length)return false;
-  return ka.every(function(k,i){return k===kb[i]&&a[k]===b[k]});
-}
-function taskCount(data){
-  try{var m=parseMaybe(data&&data['roxy-workspace-v1']);if(m&&Array.isArray(m.tasks))return m.tasks.length}catch(e){}
-  return null;
-}
-function applyCloud(f,note){
-  /* 调用方必须保证本机无 pending 修改；这里再兜底一次，绝不吞本地新数据 */
-  if(pending()){failStatus('本机有未上传修改，已取消拉取覆盖');return false}
-  var before=pack();
-  applyPack(f.data);
-  setLocalTs(f.cloudTs);setBaseline(f.cloudTs,f.sha||null);
-  if(!packsEqual(before,pack())){
-    if(note)try{sessionStorage.setItem('roxy-cloud-note',note+' · '+fmtTime(Date.now()))}catch(e){}
-    location.reload();return true;
-  }
-  okStatus('down');
-  return false;
-}
-localStorage.setItem=function(k,v){
-  var old=null;try{old=localStorage.getItem(k)}catch(e){}
-  origSet(k,v);
-  if(applying||KEYS.indexOf(k)<0||old===v)return;
-  if(k==='roxy-workspace-theme'||k==='roxy-workspace-sidebar'||k==='roxy-workspace-dash'){
-    /* 偏好类修改不算数据 pending；已连接时顺带上传（上传前有云端变更检查） */
-    if(connected&&localMeaningful())scheduleUpload();
-    return;
-  }
-  var wasMeaningful=false;
-  if(k==='roxy-workspace-v1'){var o=parseMaybe(old);wasMeaningful=!!(o&&valueMeaningful(o))}
-  if(k==='roxy-workspace-news'){var n=parseMaybe(old);wasMeaningful=Array.isArray(n)&&n.length>0}
-  if(!wasMeaningful&&!localMeaningful()){
-    /* 空种子/默认值的写入不算用户修改：不更新时间戳、不上传 */
-    return;
-  }
-  setLocalTs(Date.now());
-  setPending(true); /* 先落盘 pending，再防抖上传；切后台/刷新也不会丢 */
-  if(connected)scheduleUpload();
-  else setStatus('off','未连接 · 本机修改待同步');
-};
-function scheduleUpload(){
-  setStatus('','同步中…');
-  clearTimeout(uploadTimer);
-  uploadTimer=setTimeout(function(){upload(false)},800);
-}
-function scheduleRetry(){
-  clearTimeout(retryTimer);
-  retryTimer=setTimeout(function(){if(connected&&pending())upload(false)},15000);
-}
-function fetchFile(){
-  /* 返回 {exists, sha, cloudTs, data}；文件不存在 exists=false。失败抛 {status} 或网络错误 */
-  return api('GET','/contents/'+FILE_PATH).then(function(r){
-    if(r.status===404){sha=null;return{exists:false}}
-    if(!r.ok)throw{status:r.status};
-    return r.json().then(function(j){
-      sha=j.sha;
-      var parsed=JSON.parse(b64decode(j.content||''));
-      return{exists:true,sha:j.sha,cloudTs:new Date(parsed.updated_at||0).getTime()||0,data:parsed.data||{}};
-    });
+/* 失败一律带 HTTP 状态码 + GitHub 返回 message 原文；网络错误带浏览器错误原文 */
+function httpError(r){
+  return r.json().catch(function(){return{}}).then(function(j){
+    var e=new Error((j&&j.message)||r.statusText||'');
+    e.status=r.status;return e;
   });
 }
-/* 上传：成功必须以 PUT 返回 200/201 且回读校验一致为准；失败明示原因、保留 pending 并重试，绝不误报已同步 */
-async function upload(isRetry){
+function failText(prefix,e){
+  if(e&&e.status)return prefix+'失败：HTTP '+e.status+(e.message?' '+e.message:'');
+  return prefix+'失败：'+((e&&e.message)||'网络错误');
+}
+
+/* GET 云端文件。返回 {exists,sha,ts,data,device}；404=文件还不存在；其他失败抛错 */
+async function fetchCloud(){
+  var r;
+  try{r=await api('GET','/contents/'+FILE_PATH)}
+  catch(e){log('拉取','',e&&e.message);throw e}
+  if(r.status===404){log('拉取',404,'云端还没有 data.json');return{exists:false}}
+  if(!r.ok){var e=await httpError(r);log('拉取',e.status,e.message);throw e}
+  var j=await r.json();
+  var parsed={};
+  try{parsed=JSON.parse(b64decode(j.content||''))}catch(e2){}
+  var ts=typeof parsed.updated_at==='number'?parsed.updated_at:(new Date(parsed.updated_at||0).getTime()||0);
+  log('拉取',r.status,'云端 updated_at='+ts+(parsed.device?' device='+parsed.device:''));
+  return{exists:true,sha:j.sha,ts:ts,data:parsed.data||{},device:parsed.device||''};
+}
+
+/* ---------- 上传：本地全量包 PUT，成功才更新 lastSyncTs 并清 pending ---------- */
+async function upload(){
   if(!connected)return false;
-  if(uploading){
-    var prev=uploadPromise;
-    return prev.then(function(ok){return pending()?upload(false):ok});
-  }
-  uploading=true;
-  setStatus('','同步中…');
-  var retryConflict=false;
-  uploadPromise=(async function(){
-    try{
-      var f=await fetchFile();
-      var base=baseline();
-      var local=pack();
-      if(f.exists&&packsEqual(f.data,local)){
-        setPending(false);setBaseline(f.cloudTs,f.sha);setLocalTs(Math.max(localTs(),f.cloudTs));
-        okStatus('ok');return true;
-      }
-      var cloudChanged=f.exists&&!!base.sha&&f.sha!==base.sha;
-      if(f.exists&&packMeaningful(f.data)&&!localMeaningful()&&!pending()){
-        applyCloud(f,'已拉取云端数据');return true;
-      }
-      if(cloudChanged&&f.exists&&!packsEqual(f.data,local)){
-        if(pending()){
-          /* 两边都改过：不覆盖任何一边，pending 保留，等用户处理 */
-          setStatus('err','同步冲突：云端和本机都有新修改，未覆盖（本机修改已保留）');
-          console.warn('[cloud] conflict: both sides changed');
-          return false;
-        }
-        applyCloud(f,'已拉取云端数据');return true;
-      }
-      if(f.exists&&packMeaningful(f.data)&&!pending()&&!packsEqual(f.data,local)&&localTs()<=base.ts+1000){
-        /* 基线污染兜底：本机无 pending 却与云端不同，拉云端，绝不上传覆盖 */
-        applyCloud(f,'已拉取云端数据');return true;
-      }
-      var now=new Date();
-      var sentPack=pack();
-      var payload=JSON.stringify({updated_at:now.toISOString(),data:sentPack});
-      var body={message:'sync workspace data',content:b64encode(payload)};
-      if(f.exists&&f.sha)body.sha=f.sha; /* 用刚回读的云端 sha，不用可能过期的全局 sha */
-      var r=await api('PUT','/contents/'+FILE_PATH,body);
-      if(!r.ok){
-        if((r.status===409||r.status===422)&&!isRetry){retryConflict=true;return false}
-        throw{status:r.status};
-      }
-      var j=null;try{j=await r.json()}catch(e){}
-      /* 回读校验：云端内容必须与刚上传的一致，才算成功 */
-      var v=await fetchFile();
-      if(!v.exists||!packsEqual(v.data,sentPack))throw{verify:true};
-      sha=v.sha||(j&&j.content?j.content.sha:sha);
-      setBaseline(now.getTime(),sha);
-      setLocalTs(now.getTime());
-      if(packsEqual(pack(),sentPack)){
-        setPending(false);
-      }else{
-        /* 上传期间又有新修改：pending 保留，继续上传最新一份 */
-        setPending(true);scheduleUpload();
-      }
-      okStatus('up');
-      return true;
-    }catch(e){
-      console.warn('[cloud] upload failed',e&&e.status?e.status:e);
-      failStatus(errReason(e));
-      if(pending())scheduleRetry();
-      return false;
-    }finally{
-      uploading=false;
+  if(uploading){uploadAgain=true;return false}
+  uploading=true;uploadAgain=false;
+  var seqAtStart=writeSeq;
+  setStatus('','上传中…');
+  try{
+    var cloud=await fetchCloud(); /* PUT 前先 GET 拿最新 sha */
+    var ts=Date.now();
+    var payload=JSON.stringify({updated_at:ts,device:deviceMark(),data:pack()});
+    var body={message:'sync workspace data',content:b64encode(payload)};
+    if(cloud.exists&&cloud.sha)body.sha=cloud.sha;
+    var r;
+    try{r=await api('PUT','/contents/'+FILE_PATH,body)}
+    catch(e){log('上传','',e&&e.message);throw e}
+    if(r.status===409||r.status===422){
+      /* sha 已过期：重新 GET 拿 sha 再推一次 */
+      var e1=await httpError(r);log('上传',e1.status,e1.message+'（重试一次）');
+      var cloud2=await fetchCloud();
+      ts=Date.now();
+      body={message:'sync workspace data',content:b64encode(JSON.stringify({updated_at:ts,device:deviceMark(),data:pack()}))};
+      if(cloud2.exists&&cloud2.sha)body.sha=cloud2.sha;
+      seqAtStart=writeSeq;
+      r=await api('PUT','/contents/'+FILE_PATH,body);
     }
-  })();
-  var ok=await uploadPromise;
-  if(retryConflict)return upload(true);
-  return ok;
+    if(!r.ok){var e2=await httpError(r);log('上传',e2.status,e2.message);throw e2}
+    log('上传',r.status,'updated_at='+ts);
+    setLastSyncTs(ts);
+    if(writeSeq===seqAtStart&&!uploadAgain){
+      setPending(false);showRetry(false);
+      setStatus('ok','已上传 '+fmtTime(Date.now()));
+    }else{
+      setPending(true); /* 上传期间又有新写入，马上再传一份最新的 */
+      setTimeout(function(){upload()},300);
+    }
+    return true;
+  }catch(e){
+    setPending(true);showRetry(true);
+    setStatus('err',failText('上传',e));
+    return false;
+  }finally{
+    uploading=false;
+    if(uploadAgain){uploadAgain=false;setTimeout(function(){upload()},300)}
+  }
+}
+function scheduleUpload(){
+  setPending(true);
+  if(!connected||!ready)return; /* 首次拉取完成前不上传，避免旧本地盖掉云端新数据 */
+  setStatus('','待上传…');
+  clearTimeout(uploadTimer);
+  uploadTimer=setTimeout(function(){upload()},300);
+}
+
+/* ---------- 拉取：云端比 lastSyncTs 新且本机无待上传才应用 ---------- */
+function applyCloud(cloud){
+  if(pending()||uploading)return false; /* 拉取途中用户写入/删除：绝不应用云端覆盖，改走上传 */
+  var before=JSON.stringify(pack());
+  applying=true;
+  try{
+    KEYS.forEach(function(k){
+      if(cloud.data&&typeof cloud.data[k]==='string')origSet(k,cloud.data[k]);
+      else localStorage.removeItem(k);
+    });
+  }catch(e){}
+  applying=false;
+  setLastSyncTs(cloud.ts);
+  var n=taskCount(cloud.data);
+  log('应用云端','','updated_at='+cloud.ts+(n!==null?' 任务 '+n+' 条':''));
+  if(JSON.stringify(pack())!==before){
+    try{sessionStorage.setItem('roxy-cloud-note','已拉取 '+fmtTime(Date.now())+(n!==null?' · '+n+' 条任务':''))}catch(e){}
+    location.reload();
+    return true;
+  }
+  setStatus('ok','已拉取 '+fmtTime(Date.now())+(n!==null?' · '+n+' 条任务':''));
+  return false;
 }
 async function pull(){
   if(!connected)return false;
-  /* 本机有未上传修改时绝不拉取覆盖，先上传 */
-  if(pending())return upload(false);
-  setStatus('','同步中…');
+  if(pending()||uploading)return upload(); /* 本机有待上传：先传，绝不拉取覆盖 */
   try{
-    var f=await fetchFile();
-    if(!f.exists){
-      if(localMeaningful()){setPending(true);return upload(false)}
-      okStatus('ok');return true;
-    }
-    var cloudReal=packMeaningful(f.data),localReal=localMeaningful();
-    var base=baseline();
-    if(packsEqual(f.data,pack())){
-      setBaseline(f.cloudTs,f.sha);setLocalTs(Math.max(localTs(),f.cloudTs));
-      okStatus('ok');return true;
-    }
-    if(cloudReal&&!localReal){applyCloud(f,'已拉取云端数据');return true}
-    if(localReal&&!cloudReal){setPending(true);return upload(false)}
-    if(!cloudReal&&!localReal){
-      setBaseline(f.cloudTs,f.sha);setLocalTs(f.cloudTs);okStatus('ok');return true;
-    }
-    var cloudChanged=base.sha?f.sha!==base.sha:f.cloudTs>base.ts+1000;
-    var legacyDirty=localTs()>base.ts+1000; /* 旧版无 pending 标记时的未上传修改 */
-    if(legacyDirty&&!cloudChanged){setPending(true);return upload(false)}
-    if(legacyDirty&&cloudChanged){
-      setStatus('err','同步冲突：云端和本机都有新修改，未覆盖（本机修改已保留）');
-      setPending(true);
-      return false;
-    }
-    /* 无 pending：云端与本机不同即拉云端（sha 判定 + 内容比对兜底） */
-    applyCloud(f,'已拉取云端数据');
+    var cloud=await fetchCloud();
+    if(pending()||uploading)return upload(); /* 拉取途中本地有写入：上传本地，不应用云端 */
+    if(!cloud.exists)return upload(); /* 云端还没有文件：把本地传上去建文件 */
+    if(cloud.ts>lastSyncTs()){applyCloud(cloud);return true}
+    setStatus('ok','已同步 '+fmtTime(Date.now()));
     return true;
   }catch(e){
-    console.warn('[cloud] pull failed',e&&e.status?e.status:e);
-    failStatus(errReason(e));
+    setStatus('err',failText('拉取',e));
+    showRetry(true);
     return false;
   }
 }
-/* 立即同步：先上传本机未同步修改，成功后再拉取；上传失败/冲突绝不拉取覆盖 */
+
+/* ---------- 立即同步 ---------- */
 async function forceSync(){
   if(!connected){setStatus('off','未连接 · 本地模式');return false}
   var b=el('cloudSyncNow');if(b)b.disabled=true;
   try{
     setStatus('','同步中…');
-    if(pending()||localTs()>baseline().ts+1000){
-      if(!pending())setPending(true);
-      var ok=await upload(false);
-      if(!ok)return false; /* 失败原因已明示，本地数据保留 */
+    if(!pending()&&!uploading){
+      var cloud;
+      try{cloud=await fetchCloud()}
+      catch(e){setStatus('err',failText('拉取',e));showRetry(true);return false}
+      if(cloud.exists&&cloud.ts>lastSyncTs()){applyCloud(cloud);return true}
     }
-    return await pull();
+    var ok=await upload();
+    if(!ok)return false; /* 上传失败原因已明示，不再拉取覆盖 */
+    var back;
+    try{back=await fetchCloud()}
+    catch(e){setStatus('err',failText('回读',e));return false}
+    var n=back.exists?taskCount(back.data):null;
+    setStatus('ok','已上传 '+fmtTime(Date.now())+(n!==null?' · 云端 '+n+' 条任务':''));
+    log('立即同步','','回读校验 '+(back.exists?'updated_at='+back.ts:'云端无文件')+(n!==null?' 任务 '+n+' 条':''));
+    return true;
   }finally{
     if(b)b.disabled=false;
   }
 }
 
-/* ---------- 连接 ---------- */
-function connect(owner,repo,token){
+/* ---------- 本地写入监听 ---------- */
+localStorage.setItem=function(k,v){
+  var old=lsGet(k);
+  origSet(k,v);
+  if(applying||KEYS.indexOf(k)<0||old===v)return;
+  writeSeq++;
+  scheduleUpload();
+};
+
+/* ---------- 连接与登录卡 ---------- */
+function loadCfg(){try{var c=JSON.parse(lsGet(CFG_KEY)||'null');return c&&c.token?c:null}catch(e){return null}}
+async function connect(owner,repo,token){
   cfg={owner:owner,repo:repo,token:token};
-  return api('GET','').then(function(r){
-    if(!r.ok)throw{status:r.status};
-    saveCfg(cfg);connected=true;showLogout(true);
-    pull();
-  });
+  var r;
+  try{r=await api('GET','')}
+  catch(e){log('连接','',e&&e.message);throw e}
+  if(!r.ok){var e2=await httpError(r);log('连接',e2.status,e2.message);throw e2}
+  log('连接',r.status,owner+'/'+repo);
+  try{origSet(CFG_KEY,JSON.stringify(cfg))}catch(e){}
+  connected=true;showButtons(true);
+  await initialSync();
+}
+async function initialSync(){
+  /* 首次同步：本机有待上传先上传，否则拉取；完成后才放行写入触发的上传 */
+  if(pending())await upload();
+  else await pull();
+  ready=true;
+  if(pending()&&connected)upload();
 }
 function loginCard(){
   if(el('cloudLogin'))return;
@@ -1843,48 +1797,46 @@ function loginCard(){
     el('clGo').disabled=true;msg('连接中…',true);
     connect(owner,repo,token).then(function(){w.remove()},function(e){
       el('clGo').disabled=false;
-      msg(e&&e.status?friendlyError(e.status):'网络连不上 GitHub，请检查网络后重试');
+      msg(failText('连接',e));
     });
   };
 }
 
 function init(){
   statusEl();
-  dirty=pending();
-  try{var note=sessionStorage.getItem('roxy-cloud-note');if(note){sessionStorage.removeItem('roxy-cloud-note');setTimeout(function(){setStatus('ok',note)},600)}}catch(e){}
-  window.addEventListener('offline',function(){if(pending())failStatus('网络已断开');else setStatus('off','离线 · 本地保存')});
-  window.addEventListener('online',function(){if(connected){if(pending())upload(false);else pull()}});
-  /* 切后台/锁屏/关页面前立即冲刷 pending，不等防抖 */
-  function flush(){
-    if(!connected||!pending())return;
-    clearTimeout(uploadTimer);
-    upload(false);
-  }
+  /* 清掉旧版复杂逻辑的残留键，避免干扰 */
+  try{localStorage.removeItem('roxy-workspace-cloud-base')}catch(e){}
+  try{
+    var note=sessionStorage.getItem('roxy-cloud-note');
+    if(note){sessionStorage.removeItem('roxy-cloud-note');setTimeout(function(){setStatus('ok',note)},600)}
+  }catch(e){}
+  window.addEventListener('offline',function(){setStatus('off','离线 · 本地保存')});
+  window.addEventListener('online',function(){if(connected&&ready)pull()});
+  /* 切后台/锁屏前把待上传立刻发出去，不等防抖 */
+  function flush(){if(connected&&ready&&pending()){clearTimeout(uploadTimer);upload()}}
   document.addEventListener('visibilitychange',function(){if(document.hidden)flush()});
   window.addEventListener('pagehide',flush);
-  /* 切回窗口/页面重新可见时主动检查（节流 5 秒，上传中不打断） */
-  var lastCheck=0;
+  /* 切回窗口主动拉取（5 秒节流） */
   function checkNow(){
-    if(!connected||uploading)return;
+    if(!connected||!ready||uploading)return;
     var now=Date.now();if(now-lastCheck<5000)return;lastCheck=now;
-    if(pending()){upload(false);return}
     pull();
   }
   window.addEventListener('focus',checkNow);
   document.addEventListener('visibilitychange',function(){if(!document.hidden)checkNow()});
-  window.__roxyCloudCheck=checkNow;
   var saved=loadCfg();
   if(saved){
-    cfg=saved;connected=true;showLogout(true);
-    if(pending())upload(false);else pull();
+    cfg=saved;connected=true;showButtons(true);
+    setStatus('','同步中…');
+    initialSync();
   }else{
+    ready=true;
     setStatus('off','未连接 · 本地模式');
     loginCard();
   }
 }
-window.__roxyCloud={pull:pull,forceSync:forceSync,upload:function(){return upload(false)},connect:connect,
-  get connected(){return connected},get sha(){return sha},get pending(){return pending()},
-  packMeaningful:packMeaningful,localMeaningful:localMeaningful};
+window.__roxyCloud={pull:pull,forceSync:forceSync,upload:upload,connect:connect,toggleLog:toggleLog,
+  get connected(){return connected},get pending(){return pending()},get lastSyncTs(){return lastSyncTs()}};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);
 else init();
 })();
