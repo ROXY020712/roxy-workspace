@@ -1454,6 +1454,7 @@ enhanceAll(document);
 #cloudStatus{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted,#8a8a85);border:1px solid var(--line,#e6e2d8);background:var(--surface,#fff);border-radius:999px;padding:7px 12px;margin-right:8px;vertical-align:middle}
 #cloudStatus .dot{width:8px;height:8px;border-radius:50%;background:#c9a86a;flex:none}
 #cloudStatus.ok .dot{background:#5c8a5e}#cloudStatus.off .dot{background:#b0aca2}#cloudStatus.err .dot{background:#b64d45}
+#cloudSyncNow{border:1px solid var(--line,#e6e2d8);background:var(--surface,#fff);border-radius:999px;padding:7px 13px;margin-right:8px;cursor:pointer;color:inherit;font-size:12px}
 #cloudLogout{border:1px solid var(--line,#e6e2d8);background:var(--surface,#fff);border-radius:999px;padding:7px 13px;margin-right:8px;cursor:pointer;color:inherit;font-size:12px}
 #cloudLogin{position:fixed;inset:0;z-index:999;background:rgba(28,28,30,.38);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;padding:20px}
 #cloudLogin .card{background:var(--surface,#fff);color:var(--ink,#1d1d1f);border-radius:24px;padding:34px 32px;width:min(400px,100%);box-shadow:0 24px 60px rgba(28,28,30,.22)}
@@ -1493,12 +1494,26 @@ function statusEl(){
   host.insertBefore(s,host.firstChild);
   return s;
 }
+function fmtTime(t){if(!t)return'';var d=new Date(t);function z(n){return(n<10?'0':'')+n}return z(d.getHours())+':'+z(d.getMinutes())+':'+z(d.getSeconds())}
 function setStatus(kind,text){
   var s=statusEl();if(!s)return;
   s.className=kind==='ok'?'ok':kind==='err'?'err':kind==='off'?'off':'';
+  if(kind==='ok'){var t=baseline().ts||Date.now();if(t&&text.indexOf(fmtTime(t))<0)text=text+' · '+fmtTime(t)}
   s.querySelector('.txt').textContent=text;
+  s.title=kind==='ok'&&baseline().ts?'上次同步 '+new Date(baseline().ts).toLocaleString():'';
+}
+function showSyncNow(show){
+  var b=el('cloudSyncNow');
+  if(show&&!b){
+    var host=document.querySelector('.topBtns');if(!host)return;
+    b=document.createElement('button');b.id='cloudSyncNow';b.type='button';b.textContent='立即同步';
+    b.title='强制从云端拉取最新数据覆盖本机';
+    b.onclick=function(){forceSync()};
+    var s=el('cloudStatus');host.insertBefore(b,s?s.nextSibling:host.firstChild);
+  }else if(!show&&b){b.remove()}
 }
 function showLogout(show){
+  showSyncNow(show);
   var b=el('cloudLogout');
   if(show&&!b){
     var host=document.querySelector('.topBtns');if(!host)return;
@@ -1633,6 +1648,10 @@ function upload(isRetry){
     if(f.exists&&packMeaningful(f.data)&&!localMeaningful()&&localTs()<=base.ts+1000){
       uploading=false;applyCloud(f,'已拉取云端数据');return;
     }
+    if(f.exists&&packMeaningful(f.data)&&!packsEqual(f.data,pack())&&localTs()<=base.ts+1000){
+      /* 内容比对兜底：本地无真实修改却与云端不同（基线污染等），拉云端，绝不上传覆盖 */
+      uploading=false;applyCloud(f,'已拉取云端数据');return;
+    }
     if(cloudChanged&&!packsEqual(f.data,pack())){
       /* 云端 sha 变了 = 别处改过。本地若也有未上传修改则提示冲突，绝不互相覆盖 */
       uploading=false;
@@ -1676,6 +1695,39 @@ function fetchFile(){
     });
   });
 }
+function taskCount(data){
+  try{var m=parseMaybe(data&&data['roxy-workspace-v1']);if(m&&Array.isArray(m.tasks))return m.tasks.length}catch(e){}
+  return null;
+}
+function forceSync(){
+  if(!connected){setStatus('off','未连接 · 本地模式');return Promise.resolve()}
+  var b=el('cloudSyncNow');if(b)b.disabled=true;
+  setStatus('','同步中…');
+  return fetchFile().then(function(f){
+    if(b)b.disabled=false;
+    if(!f.exists){
+      if(localMeaningful())return upload(false);
+      setStatus('ok','云端暂无数据');return;
+    }
+    if(packMeaningful(f.data)){
+      if(packsEqual(f.data,pack())){
+        setLocalTs(Math.max(localTs(),f.cloudTs));setBaseline(f.cloudTs,f.sha);
+        setStatus('ok','已是最新');return;
+      }
+      var n=taskCount(f.data);
+      /* 手动强制同步：无视基线/时间戳/本地脏标记，云端真实数据直接覆盖本机 */
+      applyCloud(f,'已拉取云端数据'+(n!==null?' · '+n+' 条任务':''));
+      return;
+    }
+    if(localMeaningful())return upload(false);
+    setStatus('ok','已是最新');
+  }).catch(function(e){
+    if(b)b.disabled=false;
+    /* 拉取失败绝不更新基线 */
+    if(e&&e.status){setStatus('err','同步失败');console.warn('[cloud] forceSync',e.status)}
+    else setStatus('off','离线 · 本地保存');
+  });
+}
 function pull(){
   if(!connected)return Promise.resolve();
   setStatus('','同步中…');
@@ -1700,10 +1752,10 @@ function pull(){
     if(cloudChanged&&localDirty){setStatus('err','两边都有新修改，未覆盖');console.warn('[cloud] conflict on pull');return}
     if(cloudChanged){applyCloud(f,'已拉取云端数据');return}
     if(localDirty){return upload(false)}
-    /* sha 未变但内容不同（旧版无 sha 基线等）：退回时间戳判定 */
-    if(f.cloudTs>localTs()+1000){applyCloud(f,'已拉取云端数据');return}
-    if(localTs()>f.cloudTs+1000){return upload(false)}
-    setBaseline(f.cloudTs,f.sha);setStatus('ok','已同步');
+    /* 内容比对兜底：走到这里内容必不同。本地无未上传修改则拉云端，
+       绝不能只更新基线假装同步（基线污染）。本地真改过才上传。 */
+    if(localDirty){return upload(false)}
+    applyCloud(f,'已拉取云端数据');return;
   }).catch(function(e){
     if(e&&e.status){setStatus('err','同步失败');console.warn('[cloud] pull',e.status)}
     else setStatus('off','离线 · 本地保存');
@@ -1771,7 +1823,7 @@ function init(){
     loginCard();
   }
 }
-window.__roxyCloud={pull:pull,upload:function(){return upload(false)},connect:connect,
+window.__roxyCloud={pull:pull,forceSync:forceSync,upload:function(){return upload(false)},connect:connect,
   get connected(){return connected},get sha(){return sha},packMeaningful:packMeaningful,localMeaningful:localMeaningful};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);
 else init();
