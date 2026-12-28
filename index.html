@@ -4,7 +4,7 @@
 .notes44 .editor{min-width:0;overflow:hidden}.notes44 .editor>*{flex-shrink:0;min-width:0}.notes44 .editor .richbody{flex:1 1 0;min-height:100px;height:0;overflow:auto;box-sizing:border-box;width:100%;white-space:pre-wrap}.richbar{max-width:100%;flex-wrap:wrap;flex-shrink:0}.richbar button.is-active{background:#b9975b;color:white;border-color:#b9975b}.richbar button[aria-pressed=true]{background:#b9975b;color:white;border-color:#b9975b}@media(max-width:760px){.notes44 .editor .richbody{height:auto;min-height:260px;max-height:65vh;flex:auto}}
 #richLinkMenu{position:fixed;z-index:10000;background:#fff;border:1px solid #d8d4cb;border-radius:10px;padding:12px;box-shadow:0 6px 24px #0002;max-width:calc(100vw - 16px);box-sizing:border-box}.richLinkAddress{overflow-wrap:anywhere;font-size:12px;color:#666158;margin-bottom:8px}.richLinkActions{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.richLinkActions a{display:inline-block;padding:7px 10px;background:#b9975b;color:white;border-radius:6px;text-decoration:none}.richbody a[href]{color:#3979b9;text-decoration:underline;cursor:pointer}
 </style><style>
-.dashNew{max-width:1180px;margin:0 auto}
+.dashNew{width:100%;max-width:none;margin:0}
 .dashBanner{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;background:linear-gradient(120deg,var(--surface),var(--gold-soft));border:1px solid var(--line);border-radius:24px;padding:26px 30px;box-shadow:var(--shadow);margin-bottom:18px}
 .dashBanner h1{font-family:var(--serif);font-size:30px;margin:0 0 6px;color:var(--ink)}
 .dashBanner small{color:var(--muted)}
@@ -95,8 +95,8 @@ html[data-theme="dark"] .dashMiniToday{background:var(--gold);color:#1c1a14!impo
 </style>
 <style id="dash-onepage">
 /* One-screen overview: slim banner, aligned top row, bottom row */
-main:has(.dashNew){padding:14px 30px 12px!important}
-.dashNew{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+main:has(.dashNew){padding:14px 30px 12px!important;max-width:none}
+.dashNew{width:100%;max-width:none;margin:0;display:flex;flex-direction:column;gap:12px}
 .dashBanner{padding:12px 22px!important;margin-bottom:0!important;border-radius:20px;align-items:center;flex-wrap:nowrap}
 .dashBannerLeft{display:flex;flex-direction:column;gap:1px;min-width:0}
 .dashBanner .dashGhost{white-space:nowrap}
