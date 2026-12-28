@@ -509,16 +509,37 @@ function engDelete(id){if(!confirm(t('Delete expression?','删除此表达？'))
 function englishPage(){let nav=[['all',t('All expressions','全部表达')],['fav',t('Favorites','我的收藏')],['custom',t('My expressions','自定义表达')],...engOrder().map(i=>[String(i),t(...engCats[i])])];let x=engAll().find(x=>x.id===engEdit)||{cat:0,kind:'Teams',en:'',zh:''};return `<div class="fields"><button class="primary" onclick="engOpen()">＋ ${t('New expression','新增表达')}</button><input placeholder="${t('Search English / Chinese','搜索中英文')}" value="${e(engQuery)}" oninput="engEdit=null;engQuery=this.value;document.getElementById('engResults').innerHTML=engList()"><select onchange="engKind=this.value;document.getElementById('engResults').innerHTML=engList()">${['all','Teams','Email'].map(k=>`<option value="${k}" ${engKind===k?'selected':''}>${k==='all'?t('All types','全部类型'):k}</option>`).join('')}</select></div><div class="enggrid"><div class="panel"><button class="sortIcon" title="${t('Sort categories','分类排序')}" aria-label="${t('Sort categories','分类排序')}" onclick="sortOpen('eng')"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 8 4-4 4 4M7 4v16m14-4-4 4-4-4m4 4V4"/></svg></button>${nav.map(([k,n])=>`<button class="engnav ${engCat===k?'selected':''}" onclick="engCat='${k}';engEdit=null;render()">${e(n)}</button>`).join('')}</div><div class="panel" id="engResults">${engEdit?`<div class="engform"><h2>${t('Edit expression','编辑表达')}</h2><label>${t('Category','分类')}</label><select id="engCategory">${engOrder().map(i=>`<option value="${i}" ${x.cat===i?'selected':''}>${t(...engCats[i])}</option>`).join('')}</select><label>${t('Type','类型')}</label><select id="engType">${['Teams','Email'].map(k=>`<option ${x.kind===k?'selected':''}>${k}</option>`).join('')}</select><label>${t('English','英文')}</label><textarea id="engEn">${e(x.en)}</textarea><label>${t('Chinese','中文')}</label><textarea id="engZh">${e(x.zh)}</textarea><button class="primary" onclick="engSave()">${t('Save','保存')}</button> <button onclick="engEdit=null;render()">${t('Cancel','取消')}</button></div>`:engList()}</div></div>`}
 let qaFilter='all',qaQuery='';
 const qaDefaults=[['work','Work systems','工作系统'],['reports','Reports','数据报表'],['tools','Tools','常用工具'],['learn','Learning','学习资源'],['other','Other','未分类']];
-const qaIcons=['🌐','▤','▥','✉','▣','▦','📖','🔗'];
+const qaIconDefs=[
+['Auto (site icon / initials)','自动（网站图标 / 首字母）','<rect x="4" y="4" width="16" height="16" rx="4.5" stroke-dasharray="3.4 3.1"/><path d="M12 8.4l1 2.6 2.6 1-2.6 1-1 2.6-1-2.6-2.6-1 2.6-1z"/>'],
+['Document','文档','<path d="M7 3.5h6.5L18 8v12.5H7z"/><path d="M13.5 3.5V8H18M9.8 12.5h4.7M9.8 16h4.7"/>'],
+['Table','数据表','<rect x="4" y="5" width="16" height="14" rx="2.5"/><path d="M4 9.7h16M9.3 9.7V19M14.7 9.7V19"/>'],
+['Mail','邮件','<rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="m4.2 7.2 7.8 5.8 7.8-5.8"/>'],
+['Apps','应用','<rect x="4.5" y="4.5" width="6.2" height="6.2" rx="1.8"/><rect x="13.3" y="4.5" width="6.2" height="6.2" rx="1.8"/><rect x="4.5" y="13.3" width="6.2" height="6.2" rx="1.8"/><rect x="13.3" y="13.3" width="6.2" height="6.2" rx="1.8"/>'],
+['Chart','图表','<path d="M4.5 4v15.5h15"/><path d="M8.8 16.2v-4.2M12.6 16.2V8.6M16.4 16.2v-6"/>'],
+['Book','书本','<path d="M12 6.2C10.2 4.8 8 4.2 5 4.2v14c3 0 5.2.6 7 2 1.8-1.4 4-2 7-2v-14c-3 0-5.2.6-7 2z"/><path d="M12 6.2v14"/>'],
+['Link','链接','<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7L11.8 5.2"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>'],
+['Website','网站','<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.3 3.6 5.2 3.6 8.5s-1.2 6.2-3.6 8.5c-2.4-2.3-3.6-5.2-3.6-8.5S9.6 5.8 12 3.5z"/>'],
+['Calendar','日历','<rect x="4" y="5.5" width="16" height="15" rx="3"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>'],
+['Tools','工具','<path d="M14.7 6.3a4.6 4.6 0 0 0-6.1 6.1L3.2 17.8a2.1 2.1 0 1 0 3 3l5.4-5.4a4.6 4.6 0 0 0 6.1-6.1L14 13l-3-3z"/>'],
+['Star','星标','<path d="M12 3.8l2.5 5.1 5.6.8-4 4 1 5.6-5.1-2.7-5.1 2.7 1-5.6-4-4 5.6-.8z"/>'],
+['Folder','文件夹','<path d="M3.5 7a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>'],
+['AI','AI','<path d="M10.8 4.2l1.5 4.6 4.6 1.5-4.6 1.5-1.5 4.6-1.5-4.6L4.7 10.3l4.6-1.5z"/><path d="M18.2 14.8l.8 2.3 2.3.8-2.3.8-.8 2.3-.8-2.3-2.3-.8 2.3-.8z"/>'],
+['People','人员','<circle cx="9" cy="8" r="3.2"/><path d="M3.6 19c.6-2.9 2.7-4.4 5.4-4.4s4.8 1.5 5.4 4.4M15.8 5.4a3.2 3.2 0 0 1 0 5.9M17.7 14.9c1.6.7 2.5 2 2.8 4.1"/>'],
+['Settings','设置','<path d="M4 7h10M18 7h2M4 12h4M12 12h8M4 17h11M19 17h1"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="17" cy="17" r="2"/>']];
+const qaIconOrder=[0,8,1,2,5,3,9,6,7,10,12,11,13,14,4,15];
+function qaIconSvg(i){let d=qaIconDefs[i]||qaIconDefs[0];return `<svg class="qaSvg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d[2]}</svg>`}
+function qaIconName(i){let d=qaIconDefs[i]||qaIconDefs[0];return t(d[0],d[1])}
+function qaInitials(n){let w=String(n||'').trim().split(/\s+/).filter(Boolean);if(!w.length)return '✦';let a=w[0][0];if(w.length>1&&/[A-Za-z]/.test(a)&&/[A-Za-z]/.test(w[1][0]))return (a+w[1][0]).toUpperCase();return a.toUpperCase()}
+function qaDashIcon(x){let ic=Number(x.icon)||0;return ic&&qaIconDefs[ic]?qaIconSvg(ic):`<i class="qaInit">${e(qaInitials(x.name))}</i>`}
 function qaCats(){let a=[...qaDefaults.map(a=>({id:a[0],name:t(a[1],a[2])})),...(d.quickCategories||[])];return sortKeys('qa',a.map(x=>x.id)).map(k=>a.find(x=>x.id===k));}
 function qaCategory(x){return qaCats().find(c=>c.id===(x.cat||'other'))?.name||t('Other','未分类')}
 function qaPage(){return `<div class="qaShell"><div class="qaToolbar"><label class="qaSearch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg><input placeholder="${t('Search name, URL or notes…','搜索名称、网址或备注…')}" value="${e(qaQuery)}" oninput="qaQuery=this.value;qaRefresh()"></label><button class="qaGhost" onclick="qaAddCategory()">＋ ${t('Category','分类')}</button><button class="primary qaNew" onclick="qaOpen(-1)">＋ ${t('New link','新增入口')}</button></div><div class="qaFilters">${[{id:'all',name:t('All','全部')},{id:'fav',name:t('Favorites','我的收藏')},...qaCats()].map((c,i)=>`<button class="qaChip ${qaFilter===c.id?'qaChipOn':''}" onclick="qaFilter=qaCatsWithFilters()[${i}].id;render()">${e(c.name)}</button>`).join('')}<button class="sortIcon" title="${t('Sort categories','分类排序')}" aria-label="${t('Sort categories','分类排序')}" onclick="sortOpen('qa')"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 8 4-4 4 4M7 4v16m14-4-4 4-4-4m4 4V4"/></svg></button></div><div id="qaList" class="qaList">${qaCards()}</div></div>`}
 function qaCatsWithFilters(){return [{id:'all'},{id:'fav'},...qaCats()]}
 function qaRefresh(){document.getElementById('qaList').innerHTML=qaCards()}
-function qaCards(){let q=qaQuery.toLowerCase().trim(),a=d.links.map((x,i)=>({x,i})).filter(({x})=>(qaFilter==='all'||qaFilter==='fav'&&x.favorite||qaFilter===(x.cat||'other'))&&[x.name,x.url,x.note,qaCategory(x)].some(v=>String(v||'').toLowerCase().includes(q)));let initials=n=>{let w=String(n||'').trim().split(/\s+/).filter(Boolean);if(!w.length)return '✦';let a=w[0][0];if(w.length>1&&/[A-Za-z]/.test(a)&&/[A-Za-z]/.test(w[1][0]))return (a+w[1][0]).toUpperCase();return a.toUpperCase()};let badge=x=>{let ic=Number(x.icon)||0,host='';try{host=new URL(x.url).origin}catch(err){}let fav=!ic&&host?`<img class="qaFav" src="${e(host)}/favicon.ico" alt="" loading="lazy" onload="this.classList.add('ok')" onerror="this.remove()">`:'';let tint=[...String(x.cat||'other')].reduce((s,c)=>s+c.charCodeAt(0),0)%4;return `<span class="qaIcon qaTint${tint}">${ic?`<i class="qaGlyph">${qaIcons[ic]}</i>`:`<i class="qaInit">${e(initials(x.name))}</i>`}${fav}</span>`};let card=({x,i},large)=>`<article class="qaCard ${large?'qaLarge':''}"><a class="qaLink" ${/^https?:\/\//i.test(x.url||'')?`href="${e(x.url)}" target="_blank" rel="noopener noreferrer"`:''}>${badge(x)}<span class="qaText"><b>${e(x.name)}</b><small>${e(x.note||qaCategory(x))}</small></span></a><button class="qaStar ${x.favorite?'qaStarOn':''}" title="${t('Favorite','收藏')}" aria-label="${t('Favorite','收藏')}" onclick="qaFavorite(${i})"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.6 9.7l5.8-.8z"/></svg></button><details class="qaMenu"><summary aria-label="${t('More','更多')}">⋯</summary><div><button onclick="qaOpen(${i})">${t('Edit','编辑')}</button><button onclick="del('links',${i})">${t('Delete','删除')}</button></div></details></article>`;let f=a.filter(z=>z.x.favorite),r=a.filter(z=>!z.x.favorite);let head=(label,n,kind,title)=>`<h2 class="sortHeading qaGroup">${label}<span class="qaCount">${n}</span><button class="sortIcon" title="${title}" aria-label="${title}" onclick="sortOpen('${kind}')"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 8 4-4 4 4M7 4v16m14-4-4 4-4-4m4 4V4"/></svg></button></h2>`;return (f.length?head('★ '+t('Favorites','我的收藏'),f.length,'favlinks',t('Sort favorites','收藏排序'))+`<div class="qaGrid qaGridFav">${f.map(z=>card(z,true)).join('')}</div>`:'')+(r.length?head(t('Links','全部入口'),r.length,'links',t('Sort links','入口排序'))+`<div class="qaGrid">${r.map(z=>card(z,false)).join('')}</div>`:'')+(!a.length?`<div class="qaEmpty"><span>✦</span><p>${t('No links found.','暂无入口')}</p></div>`:'')}
+function qaCards(){let q=qaQuery.toLowerCase().trim(),a=d.links.map((x,i)=>({x,i})).filter(({x})=>(qaFilter==='all'||qaFilter==='fav'&&x.favorite||qaFilter===(x.cat||'other'))&&[x.name,x.url,x.note,qaCategory(x)].some(v=>String(v||'').toLowerCase().includes(q)));let initials=qaInitials;let badge=x=>{let ic=Number(x.icon)||0;if(!qaIconDefs[ic])ic=0;let host='';try{host=new URL(x.url).origin}catch(err){}let fav=!ic&&host?`<img class="qaFav" src="${e(host)}/favicon.ico" alt="" loading="lazy" onload="this.classList.add('ok')" onerror="this.remove()">`:'';let tint=[...String(x.cat||'other')].reduce((s,c)=>s+c.charCodeAt(0),0)%4;return `<span class="qaIcon qaTint${tint}">${ic?qaIconSvg(ic):`<i class="qaInit">${e(initials(x.name))}</i>`}${fav}</span>`};let card=({x,i},large)=>`<article class="qaCard ${large?'qaLarge':''}"><a class="qaLink" ${/^https?:\/\//i.test(x.url||'')?`href="${e(x.url)}" target="_blank" rel="noopener noreferrer"`:''}>${badge(x)}<span class="qaText"><b>${e(x.name)}</b><small>${e(x.note||qaCategory(x))}</small></span></a><button class="qaStar ${x.favorite?'qaStarOn':''}" title="${t('Favorite','收藏')}" aria-label="${t('Favorite','收藏')}" onclick="qaFavorite(${i})"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.6 9.7l5.8-.8z"/></svg></button><details class="qaMenu"><summary aria-label="${t('More','更多')}">⋯</summary><div><button onclick="qaOpen(${i})">${t('Edit','编辑')}</button><button onclick="del('links',${i})">${t('Delete','删除')}</button></div></details></article>`;let f=a.filter(z=>z.x.favorite),r=a.filter(z=>!z.x.favorite);let head=(label,n,kind,title)=>`<h2 class="sortHeading qaGroup">${label}<span class="qaCount">${n}</span><button class="sortIcon" title="${title}" aria-label="${title}" onclick="sortOpen('${kind}')"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 8 4-4 4 4M7 4v16m14-4-4 4-4-4m4 4V4"/></svg></button></h2>`;return (f.length?head('★ '+t('Favorites','我的收藏'),f.length,'favlinks',t('Sort favorites','收藏排序'))+`<div class="qaGrid qaGridFav">${f.map(z=>card(z,true)).join('')}</div>`:'')+(r.length?head(t('Links','全部入口'),r.length,'links',t('Sort links','入口排序'))+`<div class="qaGrid">${r.map(z=>card(z,false)).join('')}</div>`:'')+(!a.length?`<div class="qaEmpty"><span>✦</span><p>${t('No links found.','暂无入口')}</p></div>`:'')}
 function qaFavorite(i){d.links[i].favorite=!d.links[i].favorite;save();qaRefresh()}
 function qaAddCategory(){let n=prompt(t('Category name','分类名称'));if(!n||!n.trim())return;n=n.trim();if(qaCats().some(c=>c.name===n))return; (d.quickCategories||=[]).push({id:'custom'+Date.now(),name:n});save();render()}
-function qaOpen(i){let x=d.links[i]||{},selected=Number(x.icon)||0;let el=document.createElement('div');el.className='calOverlay';el.innerHTML=`<section class="calModal qaModal" role="dialog" aria-modal="true"><button style="float:right" type="button" onclick="this.closest('.calOverlay').remove()">×</button><h2>${i<0?t('New link','新增入口'):t('Edit link','编辑入口')}</h2><form><label>${t('Name','名称')}<input id="qaName" required value="${e(x.name)}"></label><label>URL<input id="qaUrl" required type="url" value="${e(x.url)}" placeholder="https://..."></label><label>${t('Category','分类')}<select id="qaCat">${qaCats().map(c=>`<option value="${e(c.id)}" ${c.id===(x.cat||'other')?'selected':''}>${e(c.name)}</option>`).join('')}</select></label><label>${t('Icon','图标')}</label><div class="qaIcons">${qaIcons.map((v,j)=>`<button type="button" data-icon="${j}" class="${j===selected?'primary':''}">${v}</button>`).join('')}</div><label>${t('Notes','备注')}<input id="qaNote" value="${e(x.note)}"></label><label><input type="checkbox" id="qaFav" ${x.favorite?'checked':''}> ${t('Favorite','收藏')}</label><div class="qaPreview"><span class="qaIcon"></span><span><b></b><small></small></span></div><button class="primary" type="submit">${t('Save','保存')}</button> <button type="button" onclick="this.closest('.calOverlay').remove()">${t('Cancel','取消')}</button></form></section>`;document.body.append(el);let preview=()=>{el.querySelector('.qaPreview .qaIcon').textContent=qaIcons[selected];el.querySelector('.qaPreview b').textContent=val('qaName')||t('Name','名称');el.querySelector('.qaPreview small').textContent=val('qaNote')||el.querySelector('#qaCat').selectedOptions[0].textContent};el.querySelectorAll('[data-icon]').forEach(b=>b.onclick=()=>{selected=+b.dataset.icon;el.querySelectorAll('[data-icon]').forEach(z=>z.classList.toggle('primary',z===b));preview()});el.querySelector('form').oninput=preview;preview();el.querySelector('form').onsubmit=ev=>{ev.preventDefault();let u;try{u=new URL(val('qaUrl'));if(!['http:','https:'].includes(u.protocol))throw 0}catch{alert(t('Enter a valid HTTP(S) URL','请输入有效网址'));return}let name=val('qaName').trim();if(!name)return;let item={...x,name,url:u.href,cat:val('qaCat'),note:val('qaNote'),icon:selected,favorite:el.querySelector('#qaFav').checked};if(i<0)d.links.push(item);else d.links[i]=item;save();el.remove();render()}}
+function qaOpen(i){let x=d.links[i]||{},selected=Number(x.icon)||0;if(!qaIconDefs[selected])selected=0;let el=document.createElement('div');el.className='calOverlay';el.innerHTML=`<section class="calModal qaModal" role="dialog" aria-modal="true"><button style="float:right" type="button" onclick="this.closest('.calOverlay').remove()">×</button><h2>${i<0?t('New link','新增入口'):t('Edit link','编辑入口')}</h2><form><label>${t('Name','名称')}<input id="qaName" required value="${e(x.name)}"></label><label>URL<input id="qaUrl" required type="url" value="${e(x.url)}" placeholder="https://..."></label><label>${t('Category','分类')}<select id="qaCat">${qaCats().map(c=>`<option value="${e(c.id)}" ${c.id===(x.cat||'other')?'selected':''}>${e(c.name)}</option>`).join('')}</select></label><label>${t('Icon','图标')}</label><div class="qaIcons" role="radiogroup" aria-label="${t('Icon','图标')}">${qaIconOrder.map(j=>`<button type="button" data-icon="${j}" role="radio" aria-checked="${j===selected}" title="${e(qaIconName(j))}" aria-label="${e(qaIconName(j))}" class="qaIconPick${j===selected?' qaIconPickOn':''}">${qaIconSvg(j)}</button>`).join('')}</div><label>${t('Notes','备注')}<input id="qaNote" value="${e(x.note)}"></label><label><input type="checkbox" id="qaFav" ${x.favorite?'checked':''}> ${t('Favorite','收藏')}</label><div class="qaPreview"><span class="qaIcon"></span><span><b></b><small></small></span></div><button class="primary" type="submit">${t('Save','保存')}</button> <button type="button" onclick="this.closest('.calOverlay').remove()">${t('Cancel','取消')}</button></form></section>`;document.body.append(el);let preview=()=>{el.querySelector('.qaPreview .qaIcon').innerHTML=selected?qaIconSvg(selected):`<i class="qaInit">${e(qaInitials(val('qaName')))}</i>`;el.querySelector('.qaPreview b').textContent=val('qaName')||t('Name','名称');el.querySelector('.qaPreview small').textContent=val('qaNote')||el.querySelector('#qaCat').selectedOptions[0].textContent};el.querySelectorAll('[data-icon]').forEach(b=>b.onclick=()=>{selected=+b.dataset.icon;el.querySelectorAll('[data-icon]').forEach(z=>{z.classList.toggle('qaIconPickOn',z===b);z.setAttribute('aria-checked',z===b)});preview()});el.querySelector('form').oninput=preview;preview();el.querySelector('form').onsubmit=ev=>{ev.preventDefault();let u;try{u=new URL(val('qaUrl'));if(!['http:','https:'].includes(u.protocol))throw 0}catch{alert(t('Enter a valid HTTP(S) URL','请输入有效网址'));return}let name=val('qaName').trim();if(!name)return;let item={...x,name,url:u.href,cat:val('qaCat'),note:val('qaNote'),icon:selected,favorite:el.querySelector('#qaFav').checked};if(i<0)d.links.push(item);else d.links[i]=item;save();el.remove();render()}}
 
 function render(){document.documentElement.lang=uiLanguage?'zh-CN':'en';document.getElementById('date').textContent=new Date().toLocaleDateString(uiLanguage?'zh-CN':'en-GB',{dateStyle:'full'});document.getElementById('nav').innerHTML=navOrder().map(i=>names[i]).map((n,j)=>{let i=navOrder()[j];return`<button class="nav ${tab===i?'active':''}" onclick="go(${i})">${t(...n)}</button>`}).join('');let h=`<h1>${t(...names[tab])}</h1>`;if(tab===0)h=dashboard();if(tab===1)h+=taskPage();if(tab===2)h+=projectPage();if(tab===3)h=toolboxPage();if(tab===4)h=calendarPage();if(tab===5)h+=journalPage();if(tab===6)h+=englishPage();if(tab===7)h+=qaPage();if(tab===8)h+=panel(`<h2>${t('Data backup','数据备份')}</h2><button onclick="backup()">${t('Export JSON','导出备份')}</button> <input type="file" accept=".json" onchange="restore(this)"><p><small>${t('Data stays in this browser. Back up regularly.','数据保存在当前浏览器，请定期备份。')}</small></p>`);if(tab===8)h+=settingsExtra();if(tab===9)h+=notesPage();if(tab===10)h=mindmapPage();document.getElementById('page').innerHTML=h;if(tab===8)compactSettings();if(tab===10)mmInit()}function calc(){let x=new Date(val('start')+'T12:00:00'),n=+val('days');if(!Number.isInteger(n)||n<0||n>10000||isNaN(+x)){document.getElementById('result').textContent=t('Invalid input','输入无效');return}while(n){x.setDate(x.getDate()+1);if(val('mode')==='all'||![0,6].includes(x.getDay()))n--}document.getElementById('result').textContent=x.toLocaleDateString(uiLanguage?'zh-CN':'en-GB',{dateStyle:'full'})}async function copy(s){try{await navigator.clipboard.writeText(s);alert(t('Copied','已复制'))}catch{prompt(t('Copy text','请复制文字'),s)}}function backup(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(d,null,2)],{type:'application/json'}));a.download='workspace-backup-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}async function restore(input){try{let x=JSON.parse(await input.files[0].text());if(!['tasks','projects','links','events'].every(k=>Array.isArray(x[k])&&x[k].every(y=>y&&typeof y.name==='string'))||!x.journal||typeof x.journal!=='object')throw 0;if(confirm(t('Replace current data?','覆盖当前数据？'))){d={...x,notes:Array.isArray(x.notes)?x.notes:[]};activeNote=null;taskIndex=null;uiLanguage=!!x.lang;save();render()}}catch{alert(t('Invalid backup','备份文件无效'))}}
 let calDate=today(),calMonth=calDate.slice(0,7),calEdit=null;
@@ -603,7 +624,7 @@ ${dashEditMode?`<div class="dashEditRow"><input id="dashBannerQuote" value="${e(
 <div class="dashList">${projects.slice(0,6).map(a=>{let p=projectProgress(a.x);return `<div class="dashProj"><div class="dashProjTop"><button class="dashTodoName" onclick="go(2);projectOpen(${a.i})">${e(a.x.name)}</button><small>${a.x.due?t('Due','截止')+' '+e(a.x.due):''} <b id="dashProjPct${a.i}">${p}%</b></small><button class="dashX" onclick="del('projects',${a.i})">×</button></div><input type="range" min="0" max="100" value="${p}" class="dashRange" oninput="dashProjProgress(${a.i},this.value)" onchange="render()" aria-label="${t('Progress','进度')}"></div>`}).join('')||`<div class="dashEmpty">${t('No active projects.','暂无进行中项目。')}</div>`}</div>
 <div class="dashAddRow"><input id="dashProjName" placeholder="${t('Key task name','重要事项名称')}" onkeydown="if(event.key==='Enter')dashAddProject()"><input id="dashProjDue" type="date"><button class="primary" onclick="dashAddProject()">${t('Add','添加')}</button></div></section>
 <section class="dashCard dashPinnedCard">${head('置顶的快捷入口','Pinned shortcuts')}
-<div class="dashTools">${tools.map(a=>`<div class="dashTool" onpointerdown="dashToolPress(event,${a.i})" onpointerup="dashToolPressEnd()" onpointerleave="dashToolPressEnd()" onpointercancel="dashToolPressEnd()" oncontextmenu="if(dashPressFired)event.preventDefault()"><button class="dashToolEdit" onclick="qaOpen(${a.i})" title="${t('Edit shortcut','编辑入口')}" aria-label="${t('Edit shortcut','编辑入口')}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg></button><a onclick="return dashToolClick(event)" ${/^https?:\/\//i.test(a.x.url||'')?`href="${e(a.x.url)}" target="_blank" rel="noopener noreferrer"`:''}><span class="dashToolIcon">${qaIcons[Number(a.x.icon)||0]||'✦'}</span><b>${e(a.x.name)}</b></a></div>`).join('')}${tools.length<4?Array.from({length:4-tools.length},()=>`<div class="dashTool dashToolEmpty"><button onclick="go(7)"><span class="dashToolIcon">＋</span><b>${t('Add tool','添加入口')}</b></button></div>`).join(''):''}</div>
+<div class="dashTools">${tools.map(a=>`<div class="dashTool" onpointerdown="dashToolPress(event,${a.i})" onpointerup="dashToolPressEnd()" onpointerleave="dashToolPressEnd()" onpointercancel="dashToolPressEnd()" oncontextmenu="if(dashPressFired)event.preventDefault()"><button class="dashToolEdit" onclick="qaOpen(${a.i})" title="${t('Edit shortcut','编辑入口')}" aria-label="${t('Edit shortcut','编辑入口')}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg></button><a onclick="return dashToolClick(event)" ${/^https?:\/\//i.test(a.x.url||'')?`href="${e(a.x.url)}" target="_blank" rel="noopener noreferrer"`:''}><span class="dashToolIcon">${qaDashIcon(a.x)}</span><b>${e(a.x.name)}</b></a></div>`).join('')}${tools.length<4?Array.from({length:4-tools.length},()=>`<div class="dashTool dashToolEmpty"><button onclick="go(7)"><span class="dashToolIcon">＋</span><b>${t('Add tool','添加入口')}</b></button></div>`).join(''):''}</div>
 </section>
 <section class="dashCard dashToolboxCard">${head('工具箱','Toolbox')}
 <div class="dashToolboxBtns"><button onclick="go(3)"><span>⚙</span>${t('Supply-chain toolbox','供应链工具箱')}<i>›</i></button><button onclick="go(6)"><span>文</span>${t('English hub','职场英语')}<i>›</i></button><button onclick="go(7)"><span>✦</span>${t('Quick access','快捷入口')}<i>›</i></button></div></section></div>
@@ -2402,4 +2423,164 @@ html[data-theme="dark"] .qaChipOn{background:var(--gold)!important;border-color:
   .qaCard:hover{transform:none}
 }
 </style>
+<style id="roxy-qa-icons-2026">
+/* quick-access icon picker: thin-line SVG set, grayscale + champagne */
+.qaIcons{display:grid!important;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px;margin:2px 0 8px}
+.qaIconPick{aspect-ratio:1;display:grid;place-items:center;padding:0!important;border-radius:14px!important;
+  background:var(--surface)!important;border:1px solid var(--line)!important;color:var(--ink2)!important;cursor:pointer;
+  transition:transform .18s ease-out,border-color .18s ease,color .18s ease,background .18s ease,box-shadow .18s ease}
+.qaIconPick .qaSvg{width:22px;height:22px}
+@media(hover:hover) and (pointer:fine){
+  .qaIconPick:hover{border-color:var(--gold2)!important;color:var(--gold-ink)!important;
+    transform:translateY(-2px);box-shadow:var(--shadow-sm)}
+  .qaIconPickOn:hover{color:var(--gold2)!important}
+  html[data-theme="dark"] .qaIconPickOn:hover{color:#1c1a14!important}
+}
+.qaIconPick:active{transform:scale(.96)}
+.qaIconPick:focus-visible{outline:2px solid var(--gold2);outline-offset:2px}
+.qaIconPickOn{background:var(--ink)!important;border-color:var(--ink)!important;color:var(--gold2)!important;box-shadow:var(--shadow-sm)}
+html[data-theme="dark"] .qaIconPickOn{background:var(--gold)!important;border-color:var(--gold)!important;color:#1c1a14!important}
+.qaSvg{display:block;flex:none}
+.qaIcon .qaSvg{width:24px;height:24px;color:var(--gold-ink)}
+.qaLarge .qaIcon .qaSvg{width:27px;height:27px}
+.dashToolIcon .qaSvg{width:23px;height:23px}
+.dashToolIcon .qaInit{font-size:17px}
+.qaPreview .qaIcon{background:var(--gold-soft)!important;color:var(--gold-ink)}
+@media(max-width:560px){
+  .qaIcons{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .qaIconPick{border-radius:13px!important}
+}
+@media(prefers-reduced-motion:reduce){
+  .qaIconPick{transition:none}
+  .qaIconPick:hover{transform:none}
+}
+</style>
+<style id="roxy-taskdone-2026">
+/* 我的待办：已完成默认折叠 */
+.taskDoneFold{display:flex;align-items:center;gap:8px;width:100%;margin-top:6px;padding:13px 2px;border:0!important;box-shadow:none!important;background:transparent!important;border-top:1px solid var(--line2,#e9e7e1);background:transparent;color:var(--muted,#7a7a76);font:inherit;font-size:14px;cursor:pointer;text-align:left}
+.taskDoneFold:hover{background:transparent;color:var(--ink,#262624)}
+.taskDoneFold .tdChev{display:inline-block;transition:transform .2s ease-out;font-size:12px;color:var(--gold,#b9975b)}
+.taskDoneFold[aria-expanded="true"] .tdChev{transform:rotate(90deg)}
+.taskDoneFold .tdCount{color:var(--gold-ink,#8a6d3b);font-variant-numeric:tabular-nums}
+.taskDoneWrap .taskrow{opacity:.72}
+.taskDoneWrap .taskrow:hover{opacity:1}
+.taskrow.tdLeaving{overflow:hidden;transition:opacity .38s ease-out,transform .38s ease-out,height .38s ease-out,padding .38s ease-out;opacity:0;transform:translateX(14px)}
+.taskAllClear{padding:14px 2px;color:var(--muted,#7a7a76);font-size:14px}
+.dashList .taskDoneFold{padding:9px 2px;font-size:13px;margin-top:2px}
+.dashDoneWrap .dashTodo{opacity:.65}
+.dashAllDone{font-family:var(--serif,Georgia,'Songti SC',serif);font-style:italic;text-align:center;padding:20px 0 8px;color:var(--muted,#7a7a76);font-size:15px;letter-spacing:.04em}
+.dashTodo.tdLeaving{overflow:hidden;transition:opacity .38s ease-out,transform .38s ease-out,height .38s ease-out,padding .38s ease-out,margin .38s ease-out;opacity:0;transform:translateX(14px)}
+/* 周末区分：总览迷你月历 + 日历页月视图（周六/周日香槟金，今天选中态优先） */
+.dashMiniGrid span:nth-child(7n+6),.dashMiniGrid span:nth-child(7n){color:var(--gold-ink,#8a6d3b)}
+.dashMiniGrid span.dashMiniW:nth-child(7n+6),.dashMiniGrid span.dashMiniW:nth-child(7n){color:var(--gold-ink,#8a6d3b)!important;font-weight:600}
+.dashMiniGrid span:not(.dashMiniW):nth-child(7n+6),.dashMiniGrid span:not(.dashMiniW):nth-child(7n){background:color-mix(in srgb,var(--gold-soft,#f3ead8) 75%,transparent)}
+.dashMiniGrid span.dashMiniMark:nth-child(7n+6),.dashMiniGrid span.dashMiniMark:nth-child(7n){background:var(--gold-soft,#f3ead8);box-shadow:inset 0 0 0 1px var(--gold2,#c9a86a)}
+.dashMiniGrid span.dashMiniToday{background:var(--ink,#1c1c1e);color:var(--surface,#fff)!important}
+html[data-theme="dark"] .dashMiniGrid span.dashMiniToday{background:var(--gold,#c9a86a);color:#1c1a14!important}
+.calPage .calweekday:nth-child(6),.calPage .calweekday:nth-child(7){color:var(--gold-ink,#8a6d3b)!important;font-weight:600}
+.calPage .calcell:nth-child(7n):not(.calmuted):not(.calselected),.calPage .calcell:nth-child(7n - 1):not(.calmuted):not(.calselected){background:color-mix(in srgb,var(--gold-soft,#f3ead8) 55%,var(--surface2,#f6f5f2))!important}
+.calPage .calcell:nth-child(7n):not(.calmuted) .calday:not(.caltoday),.calPage .calcell:nth-child(7n - 1):not(.calmuted) .calday:not(.caltoday){color:var(--gold-ink,#8a6d3b)!important;font-weight:600}
+@media(prefers-reduced-motion:reduce){
+  .taskDoneFold .tdChev{transition:none}
+  .taskrow.tdLeaving,.dashTodo.tdLeaving{transition:none}
+}
+</style>
+<script id="roxy-taskdone-2026-js">
+/* 我的待办页：默认不显示已完成，折叠在底部「已完成 N 项」。
+   - 筛选「全部/未完成」：只显示未完成 + 已完成折叠行（点开划线显示，可取消勾选恢复）。
+   - 筛选「已完成」：按原样只显示已完成；今日/未来7天/逾期本就只含未完成，不变。
+   - 搜索：未完成区按关键词过滤；已完成不直接出现，只在折叠行计数（计数随搜索变化），展开后即为匹配的已完成。
+   - 总览今日待办同样默认折叠已完成（右上计数保留，全部完成显示「今天都做完了」）。数据/同步不动。 */
+(function(){
+  if(typeof taskRows!=='function'||typeof taskList!=='function')return;
+  var origRows=taskRows, origToggle=toggle;
+  var doneOpen=false;
+  window.taskDoneToggle=function(){doneOpen=!doneOpen;taskRefresh();};
+  function rowsFor(f){
+    var keep=taskFilter;taskFilter=f;
+    var list=taskList(), html=list.length?origRows():'';
+    taskFilter=keep;
+    return {n:list.length,html:html};
+  }
+  taskRows=function(){
+    if(taskFilter==='done'||taskFilter==='today'||taskFilter==='soon'||taskFilter==='late'||taskFilter==='overdue'){
+      return origRows();
+    }
+    var open=rowsFor('open'), done=rowsFor('done');
+    var html=open.html||(done.n
+      ? '<div class="taskAllClear">'+t('No open tasks.','没有未完成任务。')+'</div>'
+      : '<small>'+t('Nothing here yet.','暂无记录。')+'</small>');
+    if(done.n){
+      html+='<button type="button" class="taskDoneFold" aria-expanded="'+doneOpen+'" onclick="taskDoneToggle()">'
+        +'<span class="tdChev">›</span><span>'+t('Completed','已完成')+'</span>'
+        +'<span class="tdCount">'+done.n+' '+t(done.n===1?'item':'items','项')+'</span></button>';
+      if(doneOpen)html+='<div class="taskDoneWrap">'+done.html+'</div>';
+    }
+    return html;
+  };
+  /* 总览今日待办：render 后把已完成行收进底部折叠区，计数保留 */
+  var dashDoneOpen=false;
+  window.dashDoneToggle=function(btn){
+    dashDoneOpen=!dashDoneOpen;
+    if(btn){btn.setAttribute('aria-expanded',dashDoneOpen);
+      var wrap=btn.nextElementSibling;if(wrap)wrap.hidden=!dashDoneOpen;}
+  };
+  function decorateDash(){
+    if(typeof tab==='undefined'||tab!==0)return;
+    var card=document.querySelector('.dashTopRow .dashCard');
+    if(!card)return;
+    var list=card.querySelector('.dashList');
+    if(!list||list.querySelector('.taskDoneFold'))return;
+    var doneRows=Array.prototype.slice.call(list.querySelectorAll(':scope > .dashTodo.done'));
+    if(!doneRows.length)return;
+    var openRows=list.querySelectorAll(':scope > .dashTodo:not(.done)').length;
+    if(!openRows){
+      var empty=document.createElement('div');empty.className='dashAllDone';
+      empty.textContent=t('All done for today.','今天都做完了');
+      list.appendChild(empty);
+    }
+    var btn=document.createElement('button');
+    btn.type='button';btn.className='taskDoneFold';
+    btn.setAttribute('aria-expanded',dashDoneOpen);
+    btn.setAttribute('onclick','dashDoneToggle(this)');
+    btn.innerHTML='<span class="tdChev">›</span><span>'+t('Completed','已完成')+'</span>'
+      +'<span class="tdCount">'+doneRows.length+' '+t(doneRows.length===1?'item':'items','项')+'</span>';
+    var wrap=document.createElement('div');
+    wrap.className='taskDoneWrap dashDoneWrap';wrap.hidden=!dashDoneOpen;
+    doneRows.forEach(function(r){wrap.appendChild(r)});
+    list.appendChild(btn);list.appendChild(wrap);
+  }
+  if(typeof render==='function'){
+    var origRender=render;
+    render=function(){origRender();decorateDash();};
+  }
+  decorateDash(); /* 首屏 render 在本层之前，先补一次 */
+  /* 刚勾选完成：行先淡出收起，再移入已完成区 + Toast，避免以为丢了（待办页+总览） */
+  toggle=function(i){
+    var x=d.tasks[i];
+    var reduced=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var row=null;
+    if(typeof tab!=='undefined'&&tab===1&&(taskFilter==='all'||taskFilter==='open')){
+      row=document.querySelector('#taskList .taskrow[data-task="'+i+'"]:not(.tdLeaving)');
+    }else if(typeof tab!=='undefined'&&tab===0){
+      var cb=document.querySelector('.dashTopRow .dashTodo input[onchange="toggle('+i+')"]');
+      row=cb?cb.closest('.dashTodo'):null;
+      if(row&&row.classList.contains('tdLeaving'))row=null;
+    }
+    if(x&&!x.done&&row&&!row.closest('.taskDoneWrap')&&!reduced){
+      row.style.height=row.offsetHeight+'px';
+      requestAnimationFrame(function(){requestAnimationFrame(function(){
+        row.classList.add('tdLeaving');
+        row.style.height='0px';row.style.paddingTop='0px';row.style.paddingBottom='0px';row.style.marginTop='0px';row.style.marginBottom='0px';
+      })});
+      setTimeout(function(){
+        origToggle(i);
+        if(window.roxyToast)roxyToast('Done — moved to Completed below','已完成，已移入下方「已完成」');
+      },400);
+      return;
+    }
+    origToggle(i);
+  };
+})();
+</script>
 </html>
