@@ -492,7 +492,7 @@ html[data-theme="dark"] img{filter:brightness(.94)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 </style>
 <script>
-const key='roxy-workspace-v1';let d={tasks:[],projects:[],links:[],journal:{},events:[],notes:[],lang:false};try{let s=JSON.parse(localStorage.getItem(key));if(s)d={...d,...s}}catch(e){}let uiLanguage=d.lang,tab=0;const t=(a,b)=>uiLanguage?b:a, e=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const today=()=>{let x=new Date();return `${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,'0')}-${String(x.getDate()).padStart(2,'0')}`};let day=today();function save(){d.lang=uiLanguage;try{localStorage.setItem(key,JSON.stringify(d))}catch(err){alert(t('Storage unavailable. Export a backup.','本地存储不可用，请导出备份。'))}}const names=[['Overview','总览'],['My Tasks','我的待办'],['Projects','项目管理'],['Toolbox','供应链工具箱'],['Calendar','工作日历'],['Work Journal','工作日志'],['English Hub','职场英语'],['Quick Access','快捷入口'],['Settings','设置'],['Notes','随手便签']];function go(i){if(toolView==='merge'){if(!mcLeave())return;toolView=null;}if(toolView==='clean'){if(!clLeave())return;toolView=null;}if(tab===3&&toolView==='diff'&&!dcLeave())return;if(toolView==='diff')toolView=null;projectDraft=null;projectIndex=null;taskIndex=null;if(i===3)toolView=null;tab=i;render()}function val(id){return document.getElementById(id).value}function del(k,i){if(confirm(t('Delete this item?','删除此项？'))){trashTake(k,i);save();render()}}function add(k){let name=val('name').trim();if(!name)return;let x={name};if(k==='tasks'){x.priority=val('priority');x.done=false;x.due=val('taskdue')}if(k==='projects'){x.due=val('due');x.progress=Number(val('progress'))}if(k==='events')x.due=val('due');if(k==='links'){try{let u=new URL(val('url'));if(!['https:','http:'].includes(u.protocol))throw 0;x.url=u.href}catch{alert(t('Enter a valid HTTP(S) URL','请输入有效网址'));return}}d[k].push(x);save();render()}function edit(k,i){let x=d[k][i],v=prompt(t('Edit name','编辑名称'),x.name);if(v===null||!v.trim())return;x.name=v.trim();if(k==='tasks'){let due=prompt(t('Due date YYYY-MM-DD','截止日期 YYYY-MM-DD'),x.due||'');if(due!==null&&(!due||/^\d{4}-\d{2}-\d{2}$/.test(due)))x.due=due;let pr=confirm(t('High priority? OK = High, Cancel = Normal','紧急任务？确定为紧急，取消为普通'));x.priority=pr?'High':'Normal'}if(k==='projects'){let p=prompt(t('Progress (0–100)','进度 (0–100)'),x.progress);if(p!==null&&p.trim()&&Number.isFinite(+p))x.progress=Math.max(0,Math.min(100,+p));let due=prompt(t('Due date YYYY-MM-DD','截止日期 YYYY-MM-DD'),x.due);if(due!==null&&(/^\d{4}-\d{2}-\d{2}$/.test(due)||!due))x.due=due}save();render()}function toggle(i){let x=d.tasks[i];x.done=!x.done;x.status=x.done?"Done":"Open";x.completed=x.done?today():"";if(x.done)nextTask(x);save();render()}function rows(k){if(k==='tasks')return taskRows();return d[k].map((x,i)=>`<div class="line">${k==='tasks'?`<input type="checkbox" ${x.done?'checked':''} onchange="toggle(${i})">`:''}<span style="${x.done?'text-decoration:line-through;color:#89958a':''}">${k==='links'&&/^https?:\/\//i.test(x.url)?`<a href="${e(x.url)}" target="_blank" rel="noopener noreferrer">${e(x.name)} ↗</a>`:e(x.name)}</span><small style="${x.priority==='High'?'color:#a34c35;font-weight:600':''}">${e(x.priority==='High'?t('High','紧急'):x.priority==='Normal'?t('Normal','普通'):x.due||'')} ${k==='projects'?e(x.progress)+'%':''} ${k==='tasks'?e(x.due||'')+(x.due&&x.due<today()&&!x.done?' · '+t('Overdue','逾期'):''):''}</small><button onclick="edit('${k}',${i})">${t('Edit','编辑')}</button><button onclick="del('${k}',${i})">×</button></div>`).join('')||`<small>${t('Nothing here yet.','暂无记录。')}</small>`}function form(k,extra=''){return `<div class="fields"><input id="name" placeholder="${t('Name','名称')}">${extra}<button class="primary" onclick="add('${k}')">${t('Add','添加')}</button></div>`}function panel(h){return `<div class="panel">${h}</div>`}const engCats=[["Supplier management", "供应商管理"], ["Material planning", "物料计划"], ["Project management", "项目管理"], ["Meetings", "会议沟通"]];const engBase=[{"id": "base0", "cat": 0, "kind": "Teams", "en": "Could you please confirm the latest ETA for this PO?", "zh": "请确认此采购订单的最新预计到货时间。"}, {"id": "base1", "cat": 0, "kind": "Teams", "en": "Please let us know if there are any risks to the delivery schedule.", "zh": "如交付计划存在风险，请告知我们。"}, {"id": "base2", "cat": 0, "kind": "Email", "en": "Subject: Delivery follow-up\n\nHi team,\nCould you please confirm the delivery date for the outstanding PO lines? If there is any risk of delay, please share the reason and recovery plan.\nThanks.", "zh": "主题：交付跟进\n请确认未交付采购订单行的交付日期。如有延迟风险，请提供原因及恢复计划。"}, {"id": "base3", "cat": 0, "kind": "Teams", "en": "Is there any possibility of expediting this shipment?", "zh": "这批货是否可以加急发运？"}, {"id": "base4", "cat": 1, "kind": "Teams", "en": "We have identified a material shortage that may impact production.", "zh": "我们发现一项可能影响生产的物料短缺。"}, {"id": "base5", "cat": 1, "kind": "Teams", "en": "Could you confirm the available quantity and the earliest delivery date?", "zh": "请确认可用数量及最早交付日期。"}, {"id": "base6", "cat": 1, "kind": "Email", "en": "Subject: Material shortage follow-up\n\nHi team,\nPlease review the shortage list and confirm the expected availability dates. Kindly flag any items that may affect the production plan.\nThanks.", "zh": "主题：缺料跟进\n请查看缺料清单并确认预计可用日期，标记可能影响生产计划的物料。"}, {"id": "base7", "cat": 1, "kind": "Teams", "en": "Please update the ETA based on the latest supplier feedback.", "zh": "请根据供应商最新反馈更新ETA。"}, {"id": "base8", "cat": 2, "kind": "Teams", "en": "Please find below the latest project status.", "zh": "请查看以下最新项目状态。"}, {"id": "base9", "cat": 2, "kind": "Teams", "en": "Could you provide an update on the outstanding issues?", "zh": "请更新尚未解决的问题。"}, {"id": "base10", "cat": 2, "kind": "Email", "en": "Subject: APS Agent UAT feedback\n\nHi team,\nPlease review the attached UAT feedback and confirm the proposed resolution and target completion date for each issue.\nThanks.", "zh": "主题：APS Agent UAT反馈\n请查看附件中的测试反馈，并确认各问题的解决方案和目标完成日期。"}, {"id": "base11", "cat": 2, "kind": "Teams", "en": "Could we align on the acceptance criteria before proceeding?", "zh": "继续推进前，我们能否先统一验收标准？"}, {"id": "base12", "cat": 3, "kind": "Email", "en": "Subject: Meeting invitation\n\nHi team,\nI would like to schedule a meeting to review the current status and align on next steps. Please let me know if the proposed time works for you.\nThanks.", "zh": "主题：会议邀请\n希望安排会议回顾当前状态并统一后续行动，请确认建议时间是否合适。"}, {"id": "base13", "cat": 3, "kind": "Teams", "en": "Could you share the meeting minutes and action items?", "zh": "请分享会议纪要和行动事项。"}, {"id": "base14", "cat": 3, "kind": "Teams", "en": "Let’s confirm the owners and due dates for each action item.", "zh": "我们确认一下各行动事项的负责人和截止日期。"}];
+const key='roxy-workspace-v1';let d={tasks:[],projects:[],links:[],journal:{},events:[],notes:[],lang:false};try{let s=JSON.parse(localStorage.getItem(key));if(s)d={...d,...s}}catch(e){}let uiLanguage=d.lang,tab=0;const t=(a,b)=>uiLanguage?b:a, e=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const today=()=>{let x=new Date();return `${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,'0')}-${String(x.getDate()).padStart(2,'0')}`};let day=today();function save(){d.lang=uiLanguage;try{localStorage.setItem(key,JSON.stringify(d))}catch(err){alert(t('Storage unavailable. Export a backup.','本地存储不可用，请导出备份。'))}}const names=[['Overview','总览'],['My Tasks','我的待办'],['Projects','项目管理'],['Toolbox','供应链工具箱'],['Calendar','工作日历'],['Work Journal','工作日志'],['English Hub','职场英语'],['Quick Access','快捷入口'],['Settings','设置'],['Notes','随手便签'],['Mind Map','思维导图']];function go(i){if(toolView==='merge'){if(!mcLeave())return;toolView=null;}if(toolView==='clean'){if(!clLeave())return;toolView=null;}if(tab===3&&toolView==='diff'&&!dcLeave())return;if(toolView==='diff')toolView=null;projectDraft=null;projectIndex=null;taskIndex=null;if(i===3)toolView=null;tab=i;render()}function val(id){return document.getElementById(id).value}function del(k,i){if(confirm(t('Delete this item?','删除此项？'))){trashTake(k,i);save();render()}}function add(k){let name=val('name').trim();if(!name)return;let x={name};if(k==='tasks'){x.priority=val('priority');x.done=false;x.due=val('taskdue')}if(k==='projects'){x.due=val('due');x.progress=Number(val('progress'))}if(k==='events')x.due=val('due');if(k==='links'){try{let u=new URL(val('url'));if(!['https:','http:'].includes(u.protocol))throw 0;x.url=u.href}catch{alert(t('Enter a valid HTTP(S) URL','请输入有效网址'));return}}d[k].push(x);save();render()}function edit(k,i){let x=d[k][i],v=prompt(t('Edit name','编辑名称'),x.name);if(v===null||!v.trim())return;x.name=v.trim();if(k==='tasks'){let due=prompt(t('Due date YYYY-MM-DD','截止日期 YYYY-MM-DD'),x.due||'');if(due!==null&&(!due||/^\d{4}-\d{2}-\d{2}$/.test(due)))x.due=due;let pr=confirm(t('High priority? OK = High, Cancel = Normal','紧急任务？确定为紧急，取消为普通'));x.priority=pr?'High':'Normal'}if(k==='projects'){let p=prompt(t('Progress (0–100)','进度 (0–100)'),x.progress);if(p!==null&&p.trim()&&Number.isFinite(+p))x.progress=Math.max(0,Math.min(100,+p));let due=prompt(t('Due date YYYY-MM-DD','截止日期 YYYY-MM-DD'),x.due);if(due!==null&&(/^\d{4}-\d{2}-\d{2}$/.test(due)||!due))x.due=due}save();render()}function toggle(i){let x=d.tasks[i];x.done=!x.done;x.status=x.done?"Done":"Open";x.completed=x.done?today():"";if(x.done)nextTask(x);save();render()}function rows(k){if(k==='tasks')return taskRows();return d[k].map((x,i)=>`<div class="line">${k==='tasks'?`<input type="checkbox" ${x.done?'checked':''} onchange="toggle(${i})">`:''}<span style="${x.done?'text-decoration:line-through;color:#89958a':''}">${k==='links'&&/^https?:\/\//i.test(x.url)?`<a href="${e(x.url)}" target="_blank" rel="noopener noreferrer">${e(x.name)} ↗</a>`:e(x.name)}</span><small style="${x.priority==='High'?'color:#a34c35;font-weight:600':''}">${e(x.priority==='High'?t('High','紧急'):x.priority==='Normal'?t('Normal','普通'):x.due||'')} ${k==='projects'?e(x.progress)+'%':''} ${k==='tasks'?e(x.due||'')+(x.due&&x.due<today()&&!x.done?' · '+t('Overdue','逾期'):''):''}</small><button onclick="edit('${k}',${i})">${t('Edit','编辑')}</button><button onclick="del('${k}',${i})">×</button></div>`).join('')||`<small>${t('Nothing here yet.','暂无记录。')}</small>`}function form(k,extra=''){return `<div class="fields"><input id="name" placeholder="${t('Name','名称')}">${extra}<button class="primary" onclick="add('${k}')">${t('Add','添加')}</button></div>`}function panel(h){return `<div class="panel">${h}</div>`}const engCats=[["Supplier management", "供应商管理"], ["Material planning", "物料计划"], ["Project management", "项目管理"], ["Meetings", "会议沟通"]];const engBase=[{"id": "base0", "cat": 0, "kind": "Teams", "en": "Could you please confirm the latest ETA for this PO?", "zh": "请确认此采购订单的最新预计到货时间。"}, {"id": "base1", "cat": 0, "kind": "Teams", "en": "Please let us know if there are any risks to the delivery schedule.", "zh": "如交付计划存在风险，请告知我们。"}, {"id": "base2", "cat": 0, "kind": "Email", "en": "Subject: Delivery follow-up\n\nHi team,\nCould you please confirm the delivery date for the outstanding PO lines? If there is any risk of delay, please share the reason and recovery plan.\nThanks.", "zh": "主题：交付跟进\n请确认未交付采购订单行的交付日期。如有延迟风险，请提供原因及恢复计划。"}, {"id": "base3", "cat": 0, "kind": "Teams", "en": "Is there any possibility of expediting this shipment?", "zh": "这批货是否可以加急发运？"}, {"id": "base4", "cat": 1, "kind": "Teams", "en": "We have identified a material shortage that may impact production.", "zh": "我们发现一项可能影响生产的物料短缺。"}, {"id": "base5", "cat": 1, "kind": "Teams", "en": "Could you confirm the available quantity and the earliest delivery date?", "zh": "请确认可用数量及最早交付日期。"}, {"id": "base6", "cat": 1, "kind": "Email", "en": "Subject: Material shortage follow-up\n\nHi team,\nPlease review the shortage list and confirm the expected availability dates. Kindly flag any items that may affect the production plan.\nThanks.", "zh": "主题：缺料跟进\n请查看缺料清单并确认预计可用日期，标记可能影响生产计划的物料。"}, {"id": "base7", "cat": 1, "kind": "Teams", "en": "Please update the ETA based on the latest supplier feedback.", "zh": "请根据供应商最新反馈更新ETA。"}, {"id": "base8", "cat": 2, "kind": "Teams", "en": "Please find below the latest project status.", "zh": "请查看以下最新项目状态。"}, {"id": "base9", "cat": 2, "kind": "Teams", "en": "Could you provide an update on the outstanding issues?", "zh": "请更新尚未解决的问题。"}, {"id": "base10", "cat": 2, "kind": "Email", "en": "Subject: APS Agent UAT feedback\n\nHi team,\nPlease review the attached UAT feedback and confirm the proposed resolution and target completion date for each issue.\nThanks.", "zh": "主题：APS Agent UAT反馈\n请查看附件中的测试反馈，并确认各问题的解决方案和目标完成日期。"}, {"id": "base11", "cat": 2, "kind": "Teams", "en": "Could we align on the acceptance criteria before proceeding?", "zh": "继续推进前，我们能否先统一验收标准？"}, {"id": "base12", "cat": 3, "kind": "Email", "en": "Subject: Meeting invitation\n\nHi team,\nI would like to schedule a meeting to review the current status and align on next steps. Please let me know if the proposed time works for you.\nThanks.", "zh": "主题：会议邀请\n希望安排会议回顾当前状态并统一后续行动，请确认建议时间是否合适。"}, {"id": "base13", "cat": 3, "kind": "Teams", "en": "Could you share the meeting minutes and action items?", "zh": "请分享会议纪要和行动事项。"}, {"id": "base14", "cat": 3, "kind": "Teams", "en": "Let’s confirm the owners and due dates for each action item.", "zh": "我们确认一下各行动事项的负责人和截止日期。"}];
 let engCat='all',engKind='all',engQuery='',engEdit=null;
 function engAll(){return [...engBase,...(Array.isArray(d.engCustom)?d.engCustom:[])];}
 function engFav(id){return (d.engFavorites||[]).includes(id)}
@@ -516,7 +516,7 @@ function qaFavorite(i){d.links[i].favorite=!d.links[i].favorite;save();qaRefresh
 function qaAddCategory(){let n=prompt(t('Category name','分类名称'));if(!n||!n.trim())return;n=n.trim();if(qaCats().some(c=>c.name===n))return; (d.quickCategories||=[]).push({id:'custom'+Date.now(),name:n});save();render()}
 function qaOpen(i){let x=d.links[i]||{},selected=Number(x.icon)||0;let el=document.createElement('div');el.className='calOverlay';el.innerHTML=`<section class="calModal qaModal" role="dialog" aria-modal="true"><button style="float:right" type="button" onclick="this.closest('.calOverlay').remove()">×</button><h2>${i<0?t('New link','新增入口'):t('Edit link','编辑入口')}</h2><form><label>${t('Name','名称')}<input id="qaName" required value="${e(x.name)}"></label><label>URL<input id="qaUrl" required type="url" value="${e(x.url)}" placeholder="https://..."></label><label>${t('Category','分类')}<select id="qaCat">${qaCats().map(c=>`<option value="${e(c.id)}" ${c.id===(x.cat||'other')?'selected':''}>${e(c.name)}</option>`).join('')}</select></label><label>${t('Icon','图标')}</label><div class="qaIcons">${qaIcons.map((v,j)=>`<button type="button" data-icon="${j}" class="${j===selected?'primary':''}">${v}</button>`).join('')}</div><label>${t('Notes','备注')}<input id="qaNote" value="${e(x.note)}"></label><label><input type="checkbox" id="qaFav" ${x.favorite?'checked':''}> ${t('Favorite','收藏')}</label><div class="qaPreview"><span class="qaIcon"></span><span><b></b><small></small></span></div><button class="primary" type="submit">${t('Save','保存')}</button> <button type="button" onclick="this.closest('.calOverlay').remove()">${t('Cancel','取消')}</button></form></section>`;document.body.append(el);let preview=()=>{el.querySelector('.qaPreview .qaIcon').textContent=qaIcons[selected];el.querySelector('.qaPreview b').textContent=val('qaName')||t('Name','名称');el.querySelector('.qaPreview small').textContent=val('qaNote')||el.querySelector('#qaCat').selectedOptions[0].textContent};el.querySelectorAll('[data-icon]').forEach(b=>b.onclick=()=>{selected=+b.dataset.icon;el.querySelectorAll('[data-icon]').forEach(z=>z.classList.toggle('primary',z===b));preview()});el.querySelector('form').oninput=preview;preview();el.querySelector('form').onsubmit=ev=>{ev.preventDefault();let u;try{u=new URL(val('qaUrl'));if(!['http:','https:'].includes(u.protocol))throw 0}catch{alert(t('Enter a valid HTTP(S) URL','请输入有效网址'));return}let name=val('qaName').trim();if(!name)return;let item={...x,name,url:u.href,cat:val('qaCat'),note:val('qaNote'),icon:selected,favorite:el.querySelector('#qaFav').checked};if(i<0)d.links.push(item);else d.links[i]=item;save();el.remove();render()}}
 
-function render(){document.documentElement.lang=uiLanguage?'zh-CN':'en';document.getElementById('date').textContent=new Date().toLocaleDateString(uiLanguage?'zh-CN':'en-GB',{dateStyle:'full'});document.getElementById('nav').innerHTML=navOrder().map(i=>names[i]).map((n,j)=>{let i=navOrder()[j];return`<button class="nav ${tab===i?'active':''}" onclick="go(${i})">${t(...n)}</button>`}).join('');let h=`<h1>${t(...names[tab])}</h1>`;if(tab===0)h=dashboard();if(tab===1)h+=taskPage();if(tab===2)h+=projectPage();if(tab===3)h=toolboxPage();if(tab===4)h+=calendarPage();if(tab===5)h+=journalPage();if(tab===6)h+=englishPage();if(tab===7)h+=qaPage();if(tab===8)h+=panel(`<h2>${t('Data backup','数据备份')}</h2><button onclick="backup()">${t('Export JSON','导出备份')}</button> <input type="file" accept=".json" onchange="restore(this)"><p><small>${t('Data stays in this browser. Back up regularly.','数据保存在当前浏览器，请定期备份。')}</small></p>`);if(tab===8)h+=settingsExtra();if(tab===9)h+=notesPage();document.getElementById('page').innerHTML=h;if(tab===8)compactSettings()}function calc(){let x=new Date(val('start')+'T12:00:00'),n=+val('days');if(!Number.isInteger(n)||n<0||n>10000||isNaN(+x)){document.getElementById('result').textContent=t('Invalid input','输入无效');return}while(n){x.setDate(x.getDate()+1);if(val('mode')==='all'||![0,6].includes(x.getDay()))n--}document.getElementById('result').textContent=x.toLocaleDateString(uiLanguage?'zh-CN':'en-GB',{dateStyle:'full'})}async function copy(s){try{await navigator.clipboard.writeText(s);alert(t('Copied','已复制'))}catch{prompt(t('Copy text','请复制文字'),s)}}function backup(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(d,null,2)],{type:'application/json'}));a.download='workspace-backup-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}async function restore(input){try{let x=JSON.parse(await input.files[0].text());if(!['tasks','projects','links','events'].every(k=>Array.isArray(x[k])&&x[k].every(y=>y&&typeof y.name==='string'))||!x.journal||typeof x.journal!=='object')throw 0;if(confirm(t('Replace current data?','覆盖当前数据？'))){d={...x,notes:Array.isArray(x.notes)?x.notes:[]};activeNote=null;taskIndex=null;uiLanguage=!!x.lang;save();render()}}catch{alert(t('Invalid backup','备份文件无效'))}}
+function render(){document.documentElement.lang=uiLanguage?'zh-CN':'en';document.getElementById('date').textContent=new Date().toLocaleDateString(uiLanguage?'zh-CN':'en-GB',{dateStyle:'full'});document.getElementById('nav').innerHTML=navOrder().map(i=>names[i]).map((n,j)=>{let i=navOrder()[j];return`<button class="nav ${tab===i?'active':''}" onclick="go(${i})">${t(...n)}</button>`}).join('');let h=`<h1>${t(...names[tab])}</h1>`;if(tab===0)h=dashboard();if(tab===1)h+=taskPage();if(tab===2)h+=projectPage();if(tab===3)h=toolboxPage();if(tab===4)h=calendarPage();if(tab===5)h+=journalPage();if(tab===6)h+=englishPage();if(tab===7)h+=qaPage();if(tab===8)h+=panel(`<h2>${t('Data backup','数据备份')}</h2><button onclick="backup()">${t('Export JSON','导出备份')}</button> <input type="file" accept=".json" onchange="restore(this)"><p><small>${t('Data stays in this browser. Back up regularly.','数据保存在当前浏览器，请定期备份。')}</small></p>`);if(tab===8)h+=settingsExtra();if(tab===9)h+=notesPage();if(tab===10)h=mindmapPage();document.getElementById('page').innerHTML=h;if(tab===8)compactSettings();if(tab===10)mmInit()}function calc(){let x=new Date(val('start')+'T12:00:00'),n=+val('days');if(!Number.isInteger(n)||n<0||n>10000||isNaN(+x)){document.getElementById('result').textContent=t('Invalid input','输入无效');return}while(n){x.setDate(x.getDate()+1);if(val('mode')==='all'||![0,6].includes(x.getDay()))n--}document.getElementById('result').textContent=x.toLocaleDateString(uiLanguage?'zh-CN':'en-GB',{dateStyle:'full'})}async function copy(s){try{await navigator.clipboard.writeText(s);alert(t('Copied','已复制'))}catch{prompt(t('Copy text','请复制文字'),s)}}function backup(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(d,null,2)],{type:'application/json'}));a.download='workspace-backup-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}async function restore(input){try{let x=JSON.parse(await input.files[0].text());if(!['tasks','projects','links','events'].every(k=>Array.isArray(x[k])&&x[k].every(y=>y&&typeof y.name==='string'))||!x.journal||typeof x.journal!=='object')throw 0;if(confirm(t('Replace current data?','覆盖当前数据？'))){d={...x,notes:Array.isArray(x.notes)?x.notes:[]};activeNote=null;taskIndex=null;uiLanguage=!!x.lang;save();render()}}catch{alert(t('Invalid backup','备份文件无效'))}}
 let calDate=today(),calMonth=calDate.slice(0,7),calEdit=null;
 const baseCalCats=[['Meeting','会议','#dce9ff','#28538a'],['Milestone','项目节点','#f9e4c8','#89551e'],['Work','工作任务','#dcebdd','#365b40'],['Other','其他','#eae1f4','#674b85']];
 let calCats=[...baseCalCats,...(d.calCats||[])],calView="month",calQuery="";
@@ -543,7 +543,7 @@ function calWeekAllDay(days){let rows=[];days.forEach((s,j)=>{for(let a of calIt
 function calTimeGrid(){let start=calView==='week'?calShift(calDate,-(new Date(calDate+'T12:00:00').getDay()+6)%7):calDate,days=Array.from({length:calView==='week'?7:1},(_,i)=>calShift(start,i));return `<div class="calFixed"><div class="calTimeGrid" style="grid-template-columns:55px repeat(${days.length},minmax(90px,1fr))"><div class="calHead"></div>${days.map(s=>`<button class="calHead ${s===today()?'calCurrent':''}" onclick="calNew('${s}')">${new Date(s+'T12:00:00').toLocaleDateString(uiLanguage?'zh-CN':'en-GB',{weekday:'short'})} ${s.slice(5)}</button>`).join('')}<small>${t('All day','全天')}</small>${calWeekAllDay(days)}</div><div class="calScroll"><div class="calTimeGrid" style="grid-template-columns:55px repeat(${days.length},minmax(90px,1fr))">${Array.from({length:24},(_,h)=>`<small>${String(h).padStart(2,'0')}:00</small>${days.map(s=>`<div class="calSlot ${s===today()?'calCurrent':''}" data-hour="${h}" data-date="${s}" onclick="calNew('${s}')">${calItems(s).filter(a=>!a.task&&a.x.allDay===false&&Number(a.x.start?.slice(0,2))===h).map(a=>calChip(a).replace('onclick="','onclick="event.stopPropagation();')).join('')}</div>`).join('')}`).join('')}</div></div></div>`}
 function calDuration(x){return Math.round((new Date((x.endDate||x.due)+'T12:00:00')-new Date(x.due+'T12:00:00'))/86400000)}
 function calChip(a){let {x,i,task}=a,c=calCats.find(c=>c[0]===x.category)||calCats[task?2:3];return `<button ${!task?`data-event="${i}" data-occ="${a.occ||x.due}"`:""} class="calchip ${!task&&a.s&&a.occ&&a.s>a.occ&&new Date(a.s+'T12:00:00').getDay()!==1?'contLeft':''} ${!task&&a.s&&a.occ&&calShift(a.occ,calDuration(x))>a.s&&new Date(a.s+'T12:00:00').getDay()!==0?'contRight':''}" style="background:${c[2]};color:${calCats.indexOf(c)>=4?'#303b34':c[3]};${x.done?'text-decoration:line-through':''}" onclick="${a.milestone?`go(2);projectOpen(${i})`:task?`taskIndex=${i};go(1)`:`calOpen(${i},${a.occ?"'"+a.occ+"'":"null"})`}" title="${e(x.name)}">${a.milestone?'◆ ':task?'✓ ':x.start&&!x.allDay?e(x.start)+' ':''}${a.hideTitle?'&nbsp;':e(x.name)}</button>`}
-function calendarPage(){let first=new Date(calMonth+'-01T12:00:00'),start=new Date(first);start.setDate(1-(first.getDay()+6)%7);let lanes=Array.from({length:6},(_,w)=>{let rows=[];for(let j=0;j<7;j++){let date=calShift(calISO(start),w*7+j);for(let a of calItems(date)){if(a.task||!a.occ||calDuration(a.x)<=0)continue;let id=a.i+'|'+a.occ;if(rows.some(r=>r.id===id))continue;let end=calShift(a.occ,calDuration(a.x)),last=j;while(last<6&&calShift(date,last-j+1)<=end)last++;let lane=0;while(rows.some(r=>r.lane===lane&&r.first<=last&&r.last>=j))lane++;rows.push({id,first:j,last,lane})}}return rows});let cells=Array.from({length:42},(_,i)=>{let x=new Date(start);x.setDate(start.getDate()+i);let s=calISO(x),items=calItems(s), spans=lanes[Math.floor(i/7)], j=i%7, reserved=spans.filter(r=>r.first<=j&&r.last>=j), slots=[];for(let r of reserved){let a=items.find(a=>!a.task&&a.i+'|'+a.occ===r.id);if(a)slots[r.lane]=calChip({...a,hideTitle:j!==r.first})}for(let a of items.filter(a=>!reserved.some(r=>!a.task&&a.i+'|'+a.occ===r.id))){let k=0;while(slots[k])k++;slots[k]=calChip(a)}return `<div data-date="${s}" class="calcell ${s.slice(0,7)!==calMonth?'calmuted':''} ${s===calDate?'calselected':''}"><button class="calday ${s===today()?'caltoday':''}" onclick="calNew('${s}')">${x.getDate()}</button>${Array.from({length:slots.length},(_,k)=>slots[k]||'<div class="calBlank"></div>').join('')}${false?`<button class="calmore" onclick="calPick('${s}')">+${items.length-3} ${t('more','更多')}</button>`:''}</div>`}).join('');let x=calEdit===null?null:calEdit===-1?{due:calDate,allDay:true,category:'Meeting'}:calEditorEvent();return panel(`<div class="fields">${['month','week','day'].map((v,i)=>`<button class="${calView===v?'primary':''}" onclick="calView='${v}';calMonth=calDate.slice(0,7);render()">${t(['Month','Week','Day'][i],['月','周','日'][i])}</button>`).join('')}<input id="calQuery" value="${e(calQuery)}" placeholder="${t('Search events','搜索日程')}" oninput="calQuery=this.value;document.getElementById('calResults').innerHTML=calSearch()"><button onclick="calAddCat()">${t('Manage categories','分类管理')}</button></div><div id="calResults">${calSearch()}</div><div class="calbar"><h2>${calView==='month'?first.toLocaleDateString(uiLanguage?'zh-CN':'en-GB',{year:'numeric',month:'long'}):calView==='day'?calDate:calShift(calDate,-(new Date(calDate+'T12:00:00').getDay()+6)%7)+' – '+calShift(calDate,6-(new Date(calDate+'T12:00:00').getDay()+6)%7)}</h2><div class="fields"><button onclick="calMove(-1)">‹</button><button onclick="calPick(today())">${t('Today','今天')}</button><button onclick="calMove(1)">›</button><button class="primary" onclick="calOpen(-1)">＋ ${t('New event','新建日程')}</button></div></div><div class="callegend">${calCats.map(c=>`<span><b style="color:${c[3]}">●</b> ${e(t(c[0],c[1]))}</span>`).join('')}<span>✓ ${t('Task due','待办截止')}</span></div>${calView==='month'?`<div class="calgrid">${(uiLanguage?['一','二','三','四','五','六','日']:['Mon','Tue','Wed','Thu','Fri','Sat','Sun']).map(v=>`<div class="calweekday">${v}</div>`).join('')}${cells}</div>`:calTimeGrid()}`)+panel(`<div class="calbar"><h2>${e(calDate)} · ${t('Agenda','日程')}</h2><button onclick="calOpen(-1)">＋</button></div>${calItems(calDate).map(a=>`<div class="line">${calChip(a)}<small>${a.task?t('Task','待办'):a.x.allDay!==false?t('All day','全天'):e(a.x.start)+' – '+e(a.x.end)}</small></div>`).join('')||t('No events','暂无日程')}`)+(x?`<div class="calOverlay" onclick="if(event.target===this)calClose()"><div class="calModal" id="calEditor"><button style="float:right" onclick="calClose()">×</button><h2>${t('Event details','日程详情')}</h2><form onsubmit="calSave();return false"><label>${t('Title','标题')}<input id="ceName" required style="width:100%" value="${e(x.name||'')}"></label><div class="fields" style="margin:12px 0"><label>${t('Date','日期')}<br><input required type="date" id="ceDate" value="${e(x.due)}"></label><label>${t('End date','结束日期')}<br><input type="date" id="ceEndDate" value="${e(x.endDate||x.due)}"></label><label>${t('Repeat','重复')}<br><select id="ceRepeat">${['none','daily','weekly','monthly'].map((r,i)=>`<option value="${r}" ${x.repeat===r?'selected':''}>${t(['Never','Daily','Weekly','Monthly'][i],['不重复','每天','每周','每月'][i])}</option>`).join('')}</select></label><label>${t('Category','分类')}<br><select id="ceCat">${calCats.map(c=>`<option value="${e(c[0])}" ${(x.category||'Other')===c[0]?'selected':''}>${e(t(c[0],c[1]))}</option>`).join('')}</select></label><label><input type="checkbox" id="ceAll" ${x.allDay!==false?'checked':''} onchange="document.getElementById('ceTimes').hidden=this.checked">${t('All day','全天')}</label></div><div id="ceTimes" ${x.allDay!==false?'hidden':''}><label>${t('Start','开始')} <input type="time" id="ceStart" value="${e(x.start||'09:00')}"></label> <label>${t('End','结束')} <input type="time" id="ceEnd" value="${e(x.end||'10:00')}"></label></div><p><input id="cePlace" style="width:100%" placeholder="${t('Location','地点')}" value="${e(x.location||'')}"></p><textarea id="ceNotes" placeholder="${t('Notes','备注')}">${e(x.detail||'')}</textarea><div class="fields"><button class="primary" type="submit">${t('Save','保存')}</button><button type="button" onclick="calEdit=null;render()">${t('Cancel','取消')}</button>${calEdit>=0?`<button type="button" onclick="calDelete()">${t('Delete','删除')}</button>`:''}</div></form></div></div>`:'')}
+function calendarPage(){let first=new Date(calMonth+'-01T12:00:00'),start=new Date(first);start.setDate(1-(first.getDay()+6)%7);let lanes=Array.from({length:6},(_,w)=>{let rows=[];for(let j=0;j<7;j++){let date=calShift(calISO(start),w*7+j);for(let a of calItems(date)){if(a.task||!a.occ||calDuration(a.x)<=0)continue;let id=a.i+'|'+a.occ;if(rows.some(r=>r.id===id))continue;let end=calShift(a.occ,calDuration(a.x)),last=j;while(last<6&&calShift(date,last-j+1)<=end)last++;let lane=0;while(rows.some(r=>r.lane===lane&&r.first<=last&&r.last>=j))lane++;rows.push({id,first:j,last,lane})}}return rows});let cells=Array.from({length:42},(_,i)=>{let x=new Date(start);x.setDate(start.getDate()+i);let s=calISO(x),items=calItems(s),spans=lanes[Math.floor(i/7)],j=i%7,reserved=spans.filter(r=>r.first<=j&&r.last>=j),slots=[];for(let r of reserved){let a=items.find(a=>!a.task&&a.i+'|'+a.occ===r.id);if(a)slots[r.lane]=calChip({...a,hideTitle:j!==r.first})}for(let a of items.filter(a=>!reserved.some(r=>!a.task&&a.i+'|'+a.occ===r.id)).sort((p,q)=>(p.task?1:0)-(q.task?1:0))){let k=0;while(slots[k])k++;slots[k]=calChip(a)}let shown=slots.slice(0,2),extra=slots.slice(2).filter(Boolean).length;return `<div data-date="${s}" class="calcell ${s.slice(0,7)!==calMonth?'calmuted':''} ${s===calDate?'calselected':''}" onclick="if(!event.target.closest('.calchip,.calmore'))calPick('${s}')" ondblclick="if(!event.target.closest('.calchip'))calNew('${s}')" title="${t('Click to select · double-click for new event','单击选中 · 双击新建日程')}"><button class="calday ${s===today()?'caltoday':''}">${x.getDate()}</button>${items.length?'<span class="calMark"></span>':''}${Array.from({length:shown.length},(_,k)=>shown[k]||'<div class="calBlank"></div>').join('')}${extra?`<button class="calmore" onclick="calPick('${s}')">+${extra} ${t('more','更多')}</button>`:''}</div>`}).join('');let x=calEdit===null?null:calEdit===-1?{due:calDate,allDay:true,category:'Meeting'}:calEditorEvent();let sel=new Date(calDate+'T12:00:00'),selTitle=uiLanguage?`${sel.getMonth()+1}月${sel.getDate()}日 · 星期${'日一二三四五六'[sel.getDay()]}`:sel.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});let dayItems=calItems(calDate),evts=dayItems.filter(a=>!a.task),dueTasks=dayItems.filter(a=>a.task);let evtRow=a=>{let c=calCats.find(c=>c[0]===a.x.category)||calCats[3];let meta=[a.milestone?t('Milestone','项目节点'):a.x.allDay!==false?t('All day','全天'):e(a.x.start)+' – '+e(a.x.end),a.x.location?e(a.x.location):'',a.x.repeat&&a.x.repeat!=='none'?'↻':''].filter(Boolean).join(' · ');return `<button class="calEvtRow" onclick="${a.milestone?`go(2);projectOpen(${a.i})`:`calOpen(${a.i},${a.occ?"'"+a.occ+"'":'null'})`}"><span class="calEvtBar" style="background:${c[3]}"></span><span class="calEvtMain"><b style="${a.x.done?'text-decoration:line-through':''}">${a.milestone?'◆ ':''}${e(a.x.name)}</b><small>${meta}${a.x.detail?' · '+e(a.x.detail):''}</small></span><span class="calEvtEdit">✎</span></button>`};let taskRow=a=>`<div class="calTaskRow ${a.x.done?'done':''}"><input type="checkbox" ${a.x.done?'checked':''} onchange="toggle(${a.i})" aria-label="${e(a.x.name)}"><span class="calTaskName" onclick="taskIndex=${a.i};go(1)">${e(a.x.name)}</span><small class="${a.x.priority==='High'?'calHigh':''}">${a.x.done?t('Done','已完成'):a.x.priority==='High'?t('High','紧急'):t('Due','截止')}</small></div>`;let headTitle=calView==='month'?first.toLocaleDateString(uiLanguage?'zh-CN':'en-GB',{year:'numeric',month:'long'}):calView==='day'?calDate:calShift(calDate,-(sel.getDay()+6)%7)+' – '+calShift(calDate,6-(sel.getDay()+6)%7);return `<div class="calPage"><div class="calHeadRow"><div><h1>${t('Calendar','日历')}</h1><p>${t('Schedule and deadlines, at a glance.','日程与截止，尽收一屏。')}</p></div><div class="calHeadTools"><div class="calSeg">${['month','week','day'].map((v,i)=>`<button class="${calView===v?'on':''}" onclick="calView='${v}';calMonth=calDate.slice(0,7);render()">${t(['Month','Week','Day'][i],['月','周','日'][i])}</button>`).join('')}</div><div class="calSearchWrap"><input id="calQuery" value="${e(calQuery)}" placeholder="${t('Search events','搜索日程')}" oninput="calQuery=this.value;document.getElementById('calResults').innerHTML=calSearch()"><div class="calSearchResults" id="calResults">${calSearch()}</div></div><button class="calGhostBtn" onclick="calAddCat()">${t('Categories','分类管理')}</button><div class="calMonthNav"><button class="calNavBtn" onclick="calMove(-1)" aria-label="${t('Previous','上一个')}">‹</button><span class="calMonthTitle">${headTitle}</span><button class="calNavBtn" onclick="calMove(1)" aria-label="${t('Next','下一个')}">›</button><button class="calGhostBtn" onclick="calPick(today())">${t('Today','回今天')}</button></div></div></div><div class="calLayout"><section class="calCard calMainCard">${calView==='month'?`<div class="calgrid">${(uiLanguage?['周一','周二','周三','周四','周五','周六','周日']:['Mon','Tue','Wed','Thu','Fri','Sat','Sun']).map(v=>`<div class="calweekday">${v}</div>`).join('')}${cells}</div>`:calTimeGrid()}</section><section class="calCard calSideCard"><div class="calSideHead"><h2>${selTitle}</h2><button class="calNewBtn" onclick="calOpen(-1)">＋ ${t('New event','新增日程')}</button></div><div class="calSideScroll"><div class="calSecTitle">${t('Schedule','日程')}</div>${evts.map(evtRow).join('')||`<div class="calEmpty">${t('No events this day','这一天没有日程')}</div>`}<div class="calSecTitle">${t('Tasks due','当日到期任务')}</div>${dueTasks.map(taskRow).join('')||`<div class="calEmpty">${t('No tasks due','没有到期任务')}</div>`}</div><div class="calSideFoot"><div class="callegend">${calCats.map(c=>`<span><b style="color:${c[3]}">●</b> ${e(t(c[0],c[1]))}</span>`).join('')}<span>✓ ${t('Task due','待办截止')}</span></div><p class="calHint">${t('Click a date to select · double-click for a new event','单击日期选中 · 双击新建日程')}</p></div></section></div>${x?`<div class="calOverlay" onclick="if(event.target===this)calClose()"><div class="calModal" id="calEditor"><button style="float:right" onclick="calClose()">×</button><h2>${t('Event details','日程详情')}</h2><form onsubmit="calSave();return false"><label>${t('Title','标题')}<input id="ceName" required style="width:100%" value="${e(x.name||'')}"></label><div class="fields" style="margin:12px 0"><label>${t('Date','日期')}<br><input required type="date" id="ceDate" value="${e(x.due)}"></label><label>${t('End date','结束日期')}<br><input type="date" id="ceEndDate" value="${e(x.endDate||x.due)}"></label><label>${t('Repeat','重复')}<br><select id="ceRepeat">${['none','daily','weekly','monthly'].map((r,i)=>`<option value="${r}" ${x.repeat===r?'selected':''}>${t(['Never','Daily','Weekly','Monthly'][i],['不重复','每天','每周','每月'][i])}</option>`).join('')}</select></label><label>${t('Category','分类')}<br><select id="ceCat">${calCats.map(c=>`<option value="${e(c[0])}" ${(x.category||'Other')===c[0]?'selected':''}>${e(t(c[0],c[1]))}</option>`).join('')}</select></label><label><input type="checkbox" id="ceAll" ${x.allDay!==false?'checked':''} onchange="document.getElementById('ceTimes').hidden=this.checked">${t('All day','全天')}</label></div><div id="ceTimes" ${x.allDay!==false?'hidden':''}><label>${t('Start','开始')} <input type="time" id="ceStart" value="${e(x.start||'09:00')}"></label> <label>${t('End','结束')} <input type="time" id="ceEnd" value="${e(x.end||'10:00')}"></label></div><p><input id="cePlace" style="width:100%" placeholder="${t('Location','地点')}" value="${e(x.location||'')}"></p><textarea id="ceNotes" placeholder="${t('Notes','备注')}">${e(x.detail||'')}</textarea><div class="fields"><button class="primary" type="submit">${t('Save','保存')}</button><button type="button" onclick="calEdit=null;render()">${t('Cancel','取消')}</button>${calEdit>=0?`<button type="button" onclick="calDelete()">${t('Delete','删除')}</button>`:''}</div></form></div></div>`:''}</div>`}
 function calEditorEvent(){let x=d.events[calEdit];return calOccurrence&&x.repeat&&x.repeat!=='none'?{...x,due:calOccurrence,endDate:calShift(calOccurrence,calDuration(x))}:x}
 async function calSave(){let allDay=document.getElementById('ceAll').checked,start=val('ceStart'),end=val('ceEnd'),name=val('ceName').trim();if(!name||!val('ceDate')||val('ceEndDate')<val('ceDate')||(!allDay&&(!start||!end||(val('ceEndDate')===val('ceDate')&&end<=start)))){alert(t('Check title, date and times. End must follow start.','请检查标题、日期及时间，结束须晚于开始。'));return}let x={name,due:val('ceDate'),category:val('ceCat'),endDate:val('ceEndDate'),repeat:val('ceRepeat'),allDay,start:allDay?'':start,end:allDay?'':end,location:val('cePlace'),detail:val('ceNotes')};if(calEdit===-1)d.events.push(x);else {let old=d.events[calEdit];if(old.repeat&&old.repeat!=='none'){calOccurrence=calOccurrence||old.due;let scope=await calScope(false);if(!scope)return;if(scope==='one'){old.excluded=[...new Set([...(old.excluded||[]),calOccurrence])];d.events.push({...x,repeat:'none'})}else{let offset=Math.round((new Date(x.due+'T12:00:00')-new Date(calOccurrence+'T12:00:00'))/86400000);let due=calShift(old.due,offset);d.events[calEdit]={...old,...x,due,endDate:calShift(due,calDuration(x))}}}else d.events[calEdit]={...old,...x}};save();calPick(x.due)}
 function calScope(del){return new Promise(resolve=>{let el=document.createElement('div');el.className='calOverlay';el.style.zIndex=10001;el.innerHTML=`<div class="calModal"><h2>${del?t('Delete recurring event','删除重复日程'):t('Edit recurring event','编辑重复日程')}</h2><p>${t('Choose scope','请选择操作范围')}</p><div class="fields"><button data-scope="one">${t('This event only','仅本次日程')}</button><button data-scope="all">${t('Entire series','整个系列')}</button><button data-scope="cancel">${t('Cancel','取消操作')}</button></div></div>`;let finish=v=>{document.removeEventListener('keydown',esc,true);el.remove();resolve(v==='cancel'?null:v)};let esc=ev=>{if(ev.key==='Escape'){ev.stopImmediatePropagation();finish(null)}};document.addEventListener('keydown',esc,true);el.onclick=ev=>{if(ev.target===el)finish(null);else if(ev.target.dataset.scope)finish(ev.target.dataset.scope)};document.body.append(el)})}
@@ -687,14 +687,14 @@ function journalModal(title,body){let el=document.createElement('div');el.classN
 function journalOpen(k){let r=journalRecord(k),el=journalModal(t('Daily journal','每日日志')+' · '+e(k),`<form>${journalFields.map(f=>`<label>${t(f[1],f[2])}<textarea id="jr_${f[0]}">${e(r[f[0]]||'')}</textarea></label>`).join('')}<button class="primary">${t('Save','保存')}</button> <button type="button" onclick="this.closest('.calOverlay').remove()">${t('Cancel','取消')}</button></form>`);el.querySelector('form').onsubmit=ev=>{ev.preventDefault();d.journal[k]={...r,...Object.fromEntries(journalFields.map(f=>[f[0],val('jr_'+f[0])]))};save();el.remove();render()}}
 function journalWeek(){let x=new Date(day+'T12:00:00'),start=calShift(day,-((x.getDay()+6)%7)),end=calShift(start,6),days=Array.from({length:7},(_,i)=>calShift(start,i)),report=t('Weekly report','工作周报')+' '+start+' – '+end+'\n\n'+days.filter(k=>d.journal[k]||journalAuto(k).tasks.length||journalAuto(k).events.length).map(journalText).join('\n\n');let el=journalModal(t('Weekly report','工作周报'),`<textarea id="journalReport" style="min-height:320px">${e(report)}</textarea><button class="primary" onclick="copy(val('journalReport'))">${t('Copy report','复制周报')}</button>`)}
 
-function navOrder(){let base=[0,1,2,3,4,5,9,6,7,8],a=Array.isArray(d.navOrder)?d.navOrder.filter(x=>base.includes(x)):[];return [...new Set([...a,...base])]}
+function navOrder(){let base=[0,1,2,3,4,5,9,10,6,7,8],a=Array.isArray(d.navOrder)?d.navOrder.filter(x=>base.includes(x)):[];return [...new Set([...a,...base])]}
 function navMove(i,j){let a=navOrder();if(j<0||j>=a.length||i===j)return;a.splice(j,0,a.splice(i,1)[0]);d.navOrder=a;save();render()}
 function trashList(){return Array.isArray(d.trash)?d.trash:(d.trash=[])}
 function trashTake(k,i){if(!d[k]||i<0||!d[k][i])return;let x=d[k][i];trashList().push({k,i,x,at:new Date().toISOString(),fav:k==='engCustom'&&(d.engFavorites||[]).includes(x.id)});d[k].splice(i,1)}
 function trashRestore(i){let a=trashList()[i];if(!a)return;if(!['tasks','projects','links','events','notes','engCustom','risks','reports'].includes(a.k))return;d[a.k]=d[a.k]||[];if(a.k==='projects'&&d.projects.some(x=>x.name===a.x.name))return alert(t('A project with this name already exists.','同名项目已存在，请先处理冲突。'));d[a.k].splice(Math.min(a.i,d[a.k].length),0,a.x);if(a.fav)d.engFavorites=[...new Set([...(d.engFavorites||[]),a.x.id])];trashList().splice(i,1);save();render()}
 function trashPurge(i){if(confirm(t('Permanently delete? This cannot be undone.','永久删除？此操作无法撤销。'))){trashList().splice(i,1);save();render()}}
 function trashAll(){if(confirm(t('Permanently empty recycle bin?','永久清空回收站？'))){d.trash=[];save();render()}}
-function settingsExtra(){let labels={tasks:1,projects:2,events:4,engCustom:6,links:7,notes:9,risks:2,reports:2};return panel(`<h2>${t('Sidebar order','侧边栏排序')}</h2><button onclick="delete d.navOrder;save();render()">${t('Reset order','恢复默认')}</button><p><small>${t('Drag rows or use arrows. Changes save automatically.','拖拽或使用箭头调整顺序，自动保存。')}</small></p>${navOrder().map((n,i)=>`<div draggable="true" ondragstart="event.dataTransfer.setData('text/plain','nav:'+${i})" ondragover="event.preventDefault()" ondrop="event.preventDefault();let v=event.dataTransfer.getData('text/plain');if(/^nav:[0-9]+$/.test(v))navMove(+v.slice(4),${i})" style="display:flex;align-items:center;gap:10px;padding:5px;border-bottom:1px solid #dce3d9;cursor:grab"><span>⠿</span><span style="flex:1">${t(...names[n])}</span><button ${i===0?'disabled':''} onclick="navMove(${i},${i-1})">↑</button><button ${i===9?'disabled':''} onclick="navMove(${i},${i+1})">↓</button></div>`).join('')}`)+panel(`<h2>${t('Recycle bin','统一回收站')} (${trashList().length})</h2><button onclick="trashAll()" ${trashList().length?'':'disabled'}>${t('Empty bin','清空回收站')}</button><p><small>${t('Deleted records remain here until restored or permanently deleted.','删除记录将保留至恢复或永久删除。')}</small></p>${trashList().map((a,i)=>`<div style="display:flex;gap:8px;align-items:center;padding:8px;border-bottom:1px solid #dce3d9"><div style="flex:1;min-width:0;overflow-wrap:anywhere"><b>${e(a.x.name||a.x.title||a.x.en||'—')}</b><br><small>${t(...(names[labels[a.k]]||['Other','其他']))} · ${e(new Date(a.at).toLocaleString())}</small></div><button onclick="trashRestore(${i})">${t('Restore','恢复')}</button><button onclick="trashPurge(${i})">${t('Delete forever','永久删除')}</button></div>`).join('')||t('No deleted records','暂无删除记录')}`)}
+function settingsExtra(){let labels={tasks:1,projects:2,events:4,engCustom:6,links:7,notes:9,risks:2,reports:2};return panel(`<h2>${t('Sidebar order','侧边栏排序')}</h2><button onclick="delete d.navOrder;save();render()">${t('Reset order','恢复默认')}</button><p><small>${t('Drag rows or use arrows. Changes save automatically.','拖拽或使用箭头调整顺序，自动保存。')}</small></p>${navOrder().map((n,i)=>`<div draggable="true" ondragstart="event.dataTransfer.setData('text/plain','nav:'+${i})" ondragover="event.preventDefault()" ondrop="event.preventDefault();let v=event.dataTransfer.getData('text/plain');if(/^nav:[0-9]+$/.test(v))navMove(+v.slice(4),${i})" style="display:flex;align-items:center;gap:10px;padding:5px;border-bottom:1px solid #dce3d9;cursor:grab"><span>⠿</span><span style="flex:1">${t(...names[n])}</span><button ${i===0?'disabled':''} onclick="navMove(${i},${i-1})">↑</button><button ${i===navOrder().length-1?'disabled':''} onclick="navMove(${i},${i+1})">↓</button></div>`).join('')}`)+panel(`<h2>${t('Recycle bin','统一回收站')} (${trashList().length})</h2><button onclick="trashAll()" ${trashList().length?'':'disabled'}>${t('Empty bin','清空回收站')}</button><p><small>${t('Deleted records remain here until restored or permanently deleted.','删除记录将保留至恢复或永久删除。')}</small></p>${trashList().map((a,i)=>`<div style="display:flex;gap:8px;align-items:center;padding:8px;border-bottom:1px solid #dce3d9"><div style="flex:1;min-width:0;overflow-wrap:anywhere"><b>${e(a.x.name||a.x.title||a.x.en||'—')}</b><br><small>${t(...(names[labels[a.k]]||['Other','其他']))} · ${e(new Date(a.at).toLocaleString())}</small></div><button onclick="trashRestore(${i})">${t('Restore','恢复')}</button><button onclick="trashPurge(${i})">${t('Delete forever','永久删除')}</button></div>`).join('')||t('No deleted records','暂无删除记录')}`)}
 
 function sortKeys(k,base){let a=Array.isArray(d.sortOrders?.[k])?d.sortOrders[k]:[];return [...new Set([...a.filter(x=>base.includes(x)),...base])]}
 function engOrder(){return sortKeys('eng',engCats.map((_,i)=>i))}
@@ -984,7 +984,8 @@ render();dashClockTick();
     6:'<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.3 3.6 5.2 3.6 8.5s-1.2 6.2-3.6 8.5c-2.4-2.3-3.6-5.2-3.6-8.5S9.6 5.8 12 3.5z"/>',
     7:'<path d="M13 3 5.5 13.5H11L9.8 21 18 10h-5.5z"/>',
     8:'<circle cx="12" cy="12" r="3.2"/><path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3M6 6l2.1 2.1M15.9 15.9 18 18M18 6l-2.1 2.1M8.1 15.9 6 18"/>',
-    9:'<path d="M6 4h12v16l-3-2.4L12 20l-3-2.4L6 20z"/><path d="M9.5 8.5h5M9.5 12h5"/>'
+    9:'<path d="M6 4h12v16l-3-2.4L12 20l-3-2.4L6 20z"/><path d="M9.5 8.5h5M9.5 12h5"/>',
+    10:'<circle cx="5" cy="12" r="2.4"/><circle cx="18.5" cy="5.5" r="2.2"/><circle cx="18.5" cy="12" r="2.2"/><circle cx="18.5" cy="18.5" r="2.2"/><path d="M7.4 12c3.5 0 4.5-6.5 8.8-6.5M7.4 12h8.8M7.4 12c3.5 0 4.5 6.5 8.8 6.5"/>'
   };
   function svg(p){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>'}
   var aside=document.querySelector('aside'),nav=document.getElementById('nav');
@@ -1840,6 +1841,371 @@ window.__roxyCloud={pull:pull,forceSync:forceSync,upload:upload,connect:connect,
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);
 else init();
 })();
+</script>
+
+<style id="roxy-calendar-2026">
+/* ===== 工作日历 Calendar: one-screen two cards on mist-grey, white cards float ===== */
+main:has(.calPage){padding:14px 30px 14px!important;max-width:none}
+.calPage{display:flex;flex-direction:column;gap:14px;width:100%}
+.calHeadRow{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+.calHeadRow h1{font-family:var(--serif);font-size:32px;font-weight:500;margin:0;color:var(--ink);letter-spacing:.01em}
+.calHeadRow p{margin:4px 0 0;color:var(--muted);font-size:13.5px}
+.calHeadTools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.calSeg{display:flex;border:1px solid var(--line);border-radius:999px;padding:3px;gap:2px;background:var(--surface);box-shadow:var(--shadow-sm)}
+.calSeg button{border:0!important;background:transparent!important;padding:5px 14px!important;border-radius:999px!important;font-size:13px;color:var(--muted)!important}
+.calSeg button.on{background:var(--ink)!important;color:var(--bg)!important;font-weight:600}
+.calSearchWrap{position:relative}
+.calSearchWrap input{border-radius:999px!important;padding:8px 16px!important;background:var(--surface)!important;border:1px solid var(--line)!important;font-size:13px;width:170px;box-shadow:var(--shadow-sm)}
+.calSearchWrap input:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 3px var(--gold-soft)}
+.calSearchResults{position:absolute;right:0;top:calc(100% + 8px);z-index:60;width:min(380px,86vw)}
+.calSearchResults .panel{margin:0!important;padding:14px 16px!important;border-radius:18px!important;max-height:52vh;overflow:auto}
+.calGhostBtn{border:1px solid var(--line)!important;background:var(--surface)!important;color:var(--ink2)!important;border-radius:999px!important;padding:8px 16px!important;font-size:13px;box-shadow:var(--shadow-sm)}
+.calGhostBtn:hover{border-color:var(--gold2)!important;color:var(--ink)!important}
+.calMonthNav{display:flex;align-items:center;gap:6px}
+.calMonthNav .calMonthTitle{font-family:var(--serif);font-size:19px;color:var(--ink);min-width:118px;text-align:center;font-variant-numeric:tabular-nums;white-space:nowrap}
+.calNavBtn{width:32px;height:32px;border-radius:50%!important;border:1px solid var(--line)!important;background:var(--surface)!important;color:var(--ink2)!important;padding:0!important;font-size:16px;line-height:1;box-shadow:var(--shadow-sm)}
+.calNavBtn:hover{border-color:var(--gold2)!important;color:var(--gold-ink)!important}
+.calLayout{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:stretch;min-height:0}
+.calCard{background:var(--surface);border:1px solid var(--line);border-radius:24px;box-shadow:var(--shadow);min-height:0;min-width:0}
+.calMainCard{padding:18px 20px;display:flex;flex-direction:column;overflow:hidden}
+.calSideCard{padding:20px;display:flex;flex-direction:column;overflow:hidden}
+@media(min-width:901px){
+ .calPage{height:calc(100dvh - 88px)}
+ .calLayout{flex:1;min-height:0}
+}
+/* month grid: rounded date cells with gaps, floating on the white card */
+.calPage .calgrid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));
+ grid-template-rows:auto repeat(6,minmax(0,1fr));gap:8px;border:0!important;background:transparent!important;border-radius:0;overflow:visible}
+.calPage .calweekday{background:transparent!important;border:0!important;text-align:center;padding:2px 0 4px!important;
+ color:var(--faint)!important;letter-spacing:.14em;font-size:11.5px}
+.calPage .calcell{border:1px solid var(--line2)!important;border-radius:16px;background:var(--surface2)!important;
+ padding:7px 8px!important;min-height:0;overflow:hidden;cursor:pointer;position:relative;
+ transition:border-color .16s,background .16s,box-shadow .16s}
+.calPage .calcell:hover{border-color:var(--gold2)!important;background:var(--surface)!important;box-shadow:var(--shadow-sm)}
+.calPage .calcell:nth-child(7n),.calPage .calcell:nth-child(7n - 1){background-color:var(--surface2)!important}
+.calPage .calmuted{background:transparent!important;color:var(--faint)!important;border-style:dashed!important}
+.calPage .calmuted .calday{color:var(--faint)}
+.calPage .calselected{border-color:var(--gold)!important;box-shadow:inset 0 0 0 1.5px var(--gold2),var(--shadow-sm)!important;background:var(--surface)!important}
+.calPage .calday{width:28px;height:28px;margin:0 auto 2px;display:flex;align-items:center;justify-content:center;
+ border-radius:50%;font-size:13.5px;font-variant-numeric:tabular-nums;color:var(--ink2);background:transparent;border:0;padding:0;cursor:pointer}
+.calPage .calday:hover{background:var(--hover)}
+.calPage .caltoday{background:var(--ink)!important;color:var(--bg)!important;font-weight:700}
+html[data-theme="dark"] .calPage .caltoday{background:var(--gold)!important;color:#1c1a14!important}
+.calMark{display:block;width:22px;height:3px;border-radius:99px;background:var(--gold2);margin:1px auto 4px}
+.calPage .calchip{border-radius:7px!important;padding:2px 7px!important;margin:1.5px 0;font-size:11.5px;line-height:1.35}
+.calPage .calBlank{height:20px}
+.calPage .calmore{border:0;background:transparent;color:var(--gold-ink);font-size:11px;padding:1px 4px;cursor:pointer}
+.calPage .calmore:hover{text-decoration:underline}
+/* week / day time grid inside left card */
+.calPage .calFixed{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.calPage .calScroll{flex:1;min-height:0;max-height:none;overflow-y:auto}
+.calPage .calTimeGrid{border-radius:14px;overflow:hidden}
+/* right card: selected day */
+.calSideHead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}
+.calSideHead h2{font-family:var(--serif);font-size:19px;font-weight:600;margin:0;color:var(--ink);white-space:nowrap}
+.calNewBtn{background:var(--ink)!important;color:var(--bg)!important;border:0!important;border-radius:999px!important;
+ padding:8px 16px!important;font-size:13px;white-space:nowrap;box-shadow:var(--shadow-sm)}
+.calNewBtn:hover{background:var(--gold-ink)!important}
+.calSideScroll{flex:1;min-height:0;overflow-y:auto;padding-right:2px}
+.calSecTitle{font-size:12px;letter-spacing:.1em;color:var(--faint);font-weight:600;margin:16px 0 8px}
+.calEvtRow{display:flex;align-items:stretch;gap:11px;width:100%;text-align:left;border:1px solid var(--line2)!important;
+ background:var(--surface2)!important;border-radius:14px!important;padding:11px 13px!important;margin:0 0 8px;cursor:pointer;
+ transition:border-color .16s,background .16s}
+.calEvtRow:hover{border-color:var(--gold2)!important;background:var(--surface)!important}
+.calEvtBar{flex:none;width:3.5px;border-radius:99px;background:var(--gold2)}
+.calEvtMain{flex:1;min-width:0}
+.calEvtMain b{display:block;font-size:14px;color:var(--ink);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.calEvtMain small{display:block;margin-top:2px;color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.calEvtEdit{flex:none;align-self:center;color:var(--faint);font-size:13px}
+.calTaskRow{display:flex;align-items:center;gap:10px;border:1px solid var(--line2);background:var(--surface2);
+ border-radius:14px;padding:10px 13px;margin:0 0 8px}
+.calTaskRow input[type=checkbox]{width:17px;height:17px;flex:none;accent-color:var(--gold);cursor:pointer;margin:0}
+.calTaskRow .calTaskName{flex:1;min-width:0;font-size:14px;color:var(--ink2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+.calTaskRow .calTaskName:hover{color:var(--gold-ink)}
+.calTaskRow.done .calTaskName{text-decoration:line-through;color:var(--faint)}
+.calTaskRow small{flex:none;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+.calTaskRow small.calHigh{color:#b0563f;font-weight:600}
+.calEmpty{color:var(--faint);font-size:13px;padding:6px 2px 2px}
+.calSideFoot{flex:none;border-top:1px solid var(--line2);padding-top:12px;margin-top:12px}
+.calPage .callegend{display:flex;gap:12px;flex-wrap:wrap;margin:0;font-size:12px;color:var(--muted)}
+.calHint{margin:10px 0 0;color:var(--faint);font-size:11.5px}
+@media(max-width:1100px) and (min-width:901px){.calLayout{grid-template-columns:minmax(0,1fr) 300px}}
+@media(max-width:900px){
+ main:has(.calPage){padding:14px 14px 30px!important}
+ .calLayout{grid-template-columns:minmax(0,1fr)}
+ .calPage .calgrid{grid-template-rows:auto repeat(6,minmax(78px,auto));gap:5px}
+ .calMainCard{padding:14px}
+ .calSideCard{overflow:visible}
+ .calSideScroll{overflow:visible}
+ .calHeadTools{justify-content:flex-start}
+ .calSearchWrap input{width:140px}
+}
+html[data-theme="dark"] .calPage .calchip{color:#2b2b29!important}
+html[data-theme="dark"] .calPage .calmuted{background:color-mix(in srgb,var(--surface) 45%,var(--bg))!important}
+@media(prefers-reduced-motion:reduce){.calPage .calcell,.calEvtRow{transition:none!important}}
+</style>
+<style id="roxy-mindmap-2026">
+.mmWrap{display:flex;flex-direction:column;gap:14px}
+.mmHead{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+.mmHead h1{font-family:var(--serif);font-size:32px;font-weight:500;margin:0;color:var(--ink)}
+.mmHead p{margin:4px 0 0;color:var(--muted);font-size:13.5px}
+.mmNewBtn{background:var(--ink)!important;color:var(--bg)!important;border:0!important;border-radius:999px!important;padding:10px 20px!important;font-size:14px;box-shadow:var(--shadow-sm)}
+.mmBody{display:grid;grid-template-columns:230px minmax(0,1fr);gap:16px;align-items:start}
+.mmList{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:16px;box-shadow:var(--shadow-sm)}
+.mmList h3{margin:0 0 12px;font-size:13px;letter-spacing:.08em;color:var(--muted);font-weight:600}
+.mmItem{display:flex;align-items:center;gap:4px;width:100%;text-align:left;border:1px solid transparent!important;background:transparent!important;border-radius:12px!important;padding:9px 10px!important;color:var(--ink2)!important;font-size:14px}
+.mmItem span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mmItem:hover{background:var(--hover)!important}
+.mmItem.on{background:var(--gold-soft)!important;border-color:var(--gold2)!important;color:var(--ink)!important;font-weight:600}
+.mmItem .mmMini{flex:none;border:0!important;background:transparent!important;padding:2px 5px!important;color:var(--muted)!important;font-size:13px;border-radius:7px!important}
+.mmItem .mmMini:hover{color:var(--ink)!important;background:var(--surface)!important}
+.mmCanvasCard{background:var(--surface);border:1px solid var(--line);border-radius:22px;box-shadow:var(--shadow-sm);overflow:hidden}
+.mmBar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:12px 14px;border-bottom:1px solid var(--line2)}
+.mmBar .mmTitle{font-family:var(--serif);font-size:17px;color:var(--ink);margin-right:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mmBar button{border:1px solid var(--line)!important;background:var(--surface2)!important;color:var(--ink2)!important;border-radius:999px!important;padding:6px 13px!important;font-size:13px;transition:border-color .18s,color .18s,transform .18s}
+.mmBar button:hover{border-color:var(--gold2)!important;color:var(--ink)!important}
+.mmBar button:active{transform:scale(.96)}
+.mmSeg{display:flex;border:1px solid var(--line);border-radius:999px;padding:3px;gap:2px;background:var(--surface2)}
+.mmSeg button{border:0!important;background:transparent!important;padding:5px 12px!important}
+.mmSeg button.on{background:var(--ink)!important;color:var(--bg)!important;font-weight:600}
+.mmStage{position:relative;height:min(68dvh,720px);min-height:420px;background:radial-gradient(circle,color-mix(in srgb,var(--muted) 22%,transparent) 1px,transparent 1.2px) 0 0/22px 22px,var(--surface2);touch-action:none;overflow:hidden;outline:none}
+.mmStage svg{width:100%;height:100%;display:block;cursor:grab}
+.mmStage svg:active{cursor:grabbing}
+.mmNode{cursor:pointer}
+.mmNode rect{transition:stroke-width .15s}
+.mmNode.sel rect{stroke:var(--gold)!important;stroke-width:2.6}
+.mmNode.drop rect{stroke:var(--gold)!important;stroke-width:3;stroke-dasharray:5 3}
+.mmToggle{cursor:pointer}
+.mmHint{padding:9px 16px;border-top:1px solid var(--line2);color:var(--faint);font-size:12.5px;text-align:center}
+.mmActions{display:none;gap:6px;flex-wrap:wrap;padding:10px 14px;border-top:1px solid var(--line2);background:var(--surface)}
+.mmActions.on{display:flex}
+.mmActions button{flex:1;min-width:64px;border:1px solid var(--line)!important;background:var(--surface2)!important;color:var(--ink)!important;border-radius:12px!important;padding:9px 6px!important;font-size:13.5px}
+.mmEditInput{position:absolute;z-index:5;border:2px solid var(--gold)!important;border-radius:999px!important;padding:7px 14px!important;background:var(--surface)!important;color:var(--ink)!important;font-size:14px;text-align:center;box-shadow:var(--shadow);transform:translate(-50%,-50%)}
+.mmEmpty{padding:60px 20px;text-align:center;color:var(--muted)}
+@media(max-width:900px){
+ .mmBody{grid-template-columns:1fr}
+ .mmList{display:flex;align-items:center;gap:8px;overflow-x:auto;padding:10px 12px}
+ .mmList h3{flex:none;margin:0}
+ .mmItem{flex:none;width:auto;max-width:200px}
+ .mmStage{height:58dvh;min-height:380px}
+ .mmBar .mmTitle{flex-basis:100%}
+}
+@media(prefers-reduced-motion:reduce){.mmBar button{transition:none}}
+</style>
+<script id="roxy-mindmap-js">
+/* ===== 思维导图 Mind Map ===== */
+var mmSel=null,mmView={x:0,y:0,k:1},mmPos={},mmEditing=false;
+function mmId(){return 'm'+Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
+function mmNode(text,children){return{id:mmId(),text:text,collapsed:false,children:children||[]}}
+function mmSeed(){return[{id:mmId(),name:t('Roxy Workspace Guide','Roxy 工作台使用指南'),layout:'lr',root:mmNode(t("Roxy's Workspace",'Roxy 工作台'),[
+ mmNode(t('Plan','计划'),[mmNode(t("Today's tasks",'今日待办')),mmNode(t('Projects','项目管理')),mmNode(t('Calendar','工作日历'))]),
+ mmNode(t('Record','记录'),[mmNode(t('Work journal','工作日志')),mmNode(t('Notes','随手便签')),mmNode(t('Mind maps','思维导图'))]),
+ mmNode(t('Tools','工具箱'),[mmNode(t('Supply-chain toolbox','供应链工具箱')),mmNode(t('English hub','职场英语')),mmNode(t('Quick access','快捷入口'))]),
+ mmNode(t('Sync','同步'),[mmNode(t('Phone & computers','手机与电脑')),mmNode(t('Cloud backup','云端备份'))])
+])}]}
+function mmEnsure(){if(!Array.isArray(d.mindmaps)){d.mindmaps=mmSeed()}if(!d.mindmaps.some(function(m){return m.id===d.activeMindmap}))d.activeMindmap=d.mindmaps.length?d.mindmaps[0].id:null;return d.mindmaps}
+function mmCur(){mmEnsure();return d.mindmaps.find(function(m){return m.id===d.activeMindmap})||null}
+function mmFind(node,id,parent){if(!node)return null;if(node.id===id)return{node:node,parent:parent||null};for(var i=0;i<(node.children||[]).length;i++){var r=mmFind(node.children[i],id,node);if(r)return r}return null}
+function mmIsDesc(node,id){if(node.id===id)return true;return(node.children||[]).some(function(c){return mmIsDesc(c,id)})}
+function mindmapPage(){
+ var maps=mmEnsure(),cur=mmCur();
+ var list=maps.map(function(m){return '<div class="mmItem'+(cur&&m.id===cur.id?' on':'')+'" onclick="mmSwitch(\''+m.id+'\')" role="button" tabindex="0"><span>'+e(m.name)+'</span>'
+  +'<button class="mmMini" title="'+t('Rename','重命名')+'" onclick="event.stopPropagation();mmRename(\''+m.id+'\')">✎</button>'
+  +'<button class="mmMini" title="'+t('Delete','删除')+'" onclick="event.stopPropagation();mmDeleteMap(\''+m.id+'\')">×</button></div>'}).join('');
+ var body;
+ if(!cur){body='<div class="mmCanvasCard"><div class="mmEmpty">'+t('No mind maps yet. Create your first one.','还没有导图，点右上角新建一张。')+'</div></div>'}
+ else{
+  var lr=cur.layout!=='radial';
+  body='<div class="mmCanvasCard"><div class="mmBar"><span class="mmTitle">'+e(cur.name)+'</span>'
+  +'<span class="mmSeg"><button class="'+(lr?'on':'')+'" onclick="mmLayout(\'lr\')">'+t('Left → Right','从左到右')+'</button><button class="'+(!lr?'on':'')+'" onclick="mmLayout(\'radial\')">'+t('Radial','中心散开')+'</button></span>'
+  +'<button onclick="mmAddChild()">＋ '+t('Child','子节点')+'</button>'
+  +'<button onclick="mmAddSibling()">＋ '+t('Sibling','兄弟')+'</button>'
+  +'<button onclick="mmDeleteNode()">'+t('Delete node','删除节点')+'</button>'
+  +'<button onclick="mmFit(true)">'+t('Auto-arrange','自动整理')+'</button>'
+  +'<button onclick="mmExport()">'+t('Export PNG','导出 PNG')+'</button>'
+  +'<button onclick="mmZoom(1.2)" aria-label="Zoom in">＋</button><button onclick="mmZoom(1/1.2)" aria-label="Zoom out">－</button>'
+  +'<button onclick="mmFit(true)">'+t('Reset','复位')+'</button></div>'
+  +'<div class="mmStage" id="mmStage" tabindex="0" aria-label="'+t('Mind map canvas','思维导图画布')+'"></div>'
+  +'<div class="mmActions" id="mmActions"><button onclick="mmAddChild()">＋ '+t('Child','子节点')+'</button><button onclick="mmAddSibling()">＋ '+t('Sibling','兄弟')+'</button><button onclick="mmEditSel()">'+t('Edit','编辑')+'</button><button onclick="mmToggleSel()">'+t('Fold / unfold','折叠/展开')+'</button><button onclick="mmDeleteNode()">'+t('Delete','删除')+'</button></div>'
+  +'<div class="mmHint">'+t('Double-click to edit · Tab child · Enter sibling · Delete remove · Scroll to zoom · Drag empty space to pan · Drag a node onto another to re-parent','双击改文字 · Tab 加子节点 · Enter 加兄弟 · Delete 删除 · 滚轮缩放 · 空白拖拽平移 · 拖节点到另一节点上换父级')+'</div></div>';
+ }
+ return '<div class="mmWrap"><div class="mmHead"><div><h1>'+t('Mind Map','思维导图')+'</h1><p>'+t('Let ideas grow into a tree.','让想法长成一棵树。')+'</p></div>'
+ +'<button class="mmNewBtn" onclick="mmNew()">＋ '+t('New mind map','新建导图')+'</button></div>'
+ +'<div class="mmBody"><div class="mmList"><h3>'+t('All mind maps','全部导图')+'</h3>'+(list||'<small>'+t('None yet','暂无')+'</small>')+'</div>'+body+'</div></div>';
+}
+function mmSwitch(id){d.activeMindmap=id;mmSel=null;save();render()}
+function mmNew(){var name=prompt(t('Mind map name','导图名称'),t('Untitled mind map','未命名导图'));if(name===null)return;var m={id:mmId(),name:name.trim()||t('Untitled mind map','未命名导图'),layout:'lr',root:mmNode(name.trim()||t('Central topic','中心主题'))};mmEnsure().push(m);d.activeMindmap=m.id;mmSel=m.root.id;save();render()}
+function mmRename(id){var m=d.mindmaps.find(function(x){return x.id===id});if(!m)return;var v=prompt(t('Rename mind map','重命名导图'),m.name);if(v===null||!v.trim())return;m.name=v.trim();save();render()}
+function mmDeleteMap(id){var m=d.mindmaps.find(function(x){return x.id===id});if(!m)return;if(!confirm(t('Delete this mind map?','删除这张导图？')+'「'+m.name+'」'))return;d.mindmaps=d.mindmaps.filter(function(x){return x.id!==id});if(d.activeMindmap===id)d.activeMindmap=d.mindmaps.length?d.mindmaps[0].id:null;mmSel=null;save();render()}
+function mmLayout(l){var cur=mmCur();if(!cur)return;cur.layout=l;save();render()}
+/* ---- layout ---- */
+function mmW(text){var w=34;String(text).split('').forEach(function(c){w+=c.charCodeAt(0)>255?15:8.5});return Math.max(76,Math.min(260,w))}
+function mmLeaves(node){if(node.collapsed||!(node.children||[]).length)return 1;return node.children.reduce(function(s,c){return s+mmLeaves(c)},0)}
+function mmCompute(cur){
+ mmPos={};var root=cur.root;
+ if(cur.layout==='radial'){
+  var total=mmLeaves(root);
+  (function place(node,depth,a0,a1,branch){
+   var ang=(a0+a1)/2,r=depth*205;
+   mmPos[node.id]={x:Math.cos(ang)*r,y:Math.sin(ang)*r,depth:depth,branch:branch,node:node};
+   if(node.collapsed)return;var cur2=a0;
+   (node.children||[]).forEach(function(c,i){var span=(a1-a0)*mmLeaves(c)/mmLeaves(node);place(c,depth+1,cur2,cur2+span,depth===0?i:branch);cur2+=span});
+  })(root,0,-Math.PI/2,-Math.PI/2+Math.PI*2,-1);
+ }else{
+  var row=0;
+  (function place(node,depth,branch){
+   var kids=node.collapsed?[]:(node.children||[]);
+   var y;
+   if(!kids.length){y=row*66;row++}
+   else{var ys=kids.map(function(c,i){return place(c,depth+1,depth===0?i:branch)});y=(ys[0]+ys[ys.length-1])/2}
+   mmPos[node.id]={x:depth*225,y:y,depth:depth,branch:branch,node:node};
+   return y;
+  })(root,0,-1);
+ }
+}
+var MM_COLORS=['#b9975b','#8a8578','#6f6a5e','#c9a86a','#9a9484','#7d7663','#a89a7c','#5f5a50'];
+function mmDraw(){
+ var stage=document.getElementById('mmStage'),cur=mmCur();if(!stage||!cur)return;
+ mmCompute(cur);
+ var dark=document.documentElement.dataset.theme==='dark';
+ var surf=dark?'#232320':'#ffffff',ink=dark?'#f4f1ea':'#262624',rootFill=dark?'#f3ead9':'#262624',rootInk=dark?'#262624':'#f6f4ee';
+ var edges='',nodes='';
+ (function walk(node,parent){
+  var p=mmPos[node.id];if(!p)return;
+  var col=p.branch<0?'#b9975b':MM_COLORS[p.branch%MM_COLORS.length];
+  if(parent){var q=mmPos[parent.id],radial=cur.layout==='radial';
+   var dpath;
+   if(radial){var mx=(q.x+p.x)/2,my=(q.y+p.y)/2;dpath='M'+q.x+','+q.y+' Q'+mx+','+my+' '+p.x+','+p.y}
+   else{var x1=q.x+mmW(parent.text)/2,x2=p.x-mmW(node.text)/2,mx2=(x1+x2)/2;dpath='M'+x1+','+q.y+' C'+mx2+','+q.y+' '+mx2+','+p.y+' '+x2+','+p.y}
+   edges+='<path d="'+dpath+'" fill="none" stroke="'+col+'" stroke-width="'+(p.depth===1?2.2:1.6)+'" opacity=".75"/>';
+  }
+  var w=mmW(node.text),h=p.depth===0?46:38;
+  var fill=p.depth===0?rootFill:surf,txt=p.depth===0?rootInk:ink;
+  nodes+='<g class="mmNode'+(mmSel===node.id?' sel':'')+'" data-id="'+node.id+'" transform="translate('+p.x+','+p.y+')">'
+   +'<rect x="'+(-w/2)+'" y="'+(-h/2)+'" width="'+w+'" height="'+h+'" rx="'+(h/2)+'" fill="'+fill+'" stroke="'+col+'" stroke-width="'+(p.depth===0?0:1.6)+'"/>'
+   +'<text text-anchor="middle" dominant-baseline="central" font-size="'+(p.depth===0?16:14)+'" font-weight="'+(p.depth<=1?600:400)+'" fill="'+txt+'" font-family="Georgia,Songti SC,serif" pointer-events="none">'+e(node.text)+'</text>';
+  if((node.children||[]).length){
+   var tx=cur.layout==='radial'?0:w/2,ty=cur.layout==='radial'?h/2:0;
+   nodes+='<g class="mmToggle" data-toggle="'+node.id+'" transform="translate('+tx+','+ty+')"><circle r="9" fill="'+surf+'" stroke="'+col+'" stroke-width="1.4"/><text text-anchor="middle" dominant-baseline="central" font-size="12" fill="'+ink+'" pointer-events="none">'+(node.collapsed?'+':'−')+'</text></g>';
+  }
+  nodes+='</g>';
+  if(!node.collapsed)(node.children||[]).forEach(function(c){walk(c,node)});
+ })(cur.root,null);
+ stage.innerHTML='<svg id="mmSvg"><g id="mmG" transform="translate('+mmView.x+','+mmView.y+') scale('+mmView.k+')">'+edges+nodes+'</g></svg>';
+ var act=document.getElementById('mmActions');if(act)act.classList.toggle('on',!!mmSel);
+ mmBind();
+}
+function mmBBox(){var xs=[],ys=[];Object.keys(mmPos).forEach(function(id){var p=mmPos[id],w=mmW(p.node.text)/2;xs.push(p.x-w,p.x+w);ys.push(p.y-30,p.y+30)});return{x0:Math.min.apply(null,xs),x1:Math.max.apply(null,xs),y0:Math.min.apply(null,ys),y1:Math.max.apply(null,ys)}}
+function mmFit(redraw){
+ var stage=document.getElementById('mmStage'),cur=mmCur();if(!stage||!cur)return;
+ mmCompute(cur);var b=mmBBox(),W=stage.clientWidth||800,H=stage.clientHeight||500;
+ var k=Math.min((W-70)/(b.x1-b.x0),(H-70)/(b.y1-b.y0),1.15);k=Math.max(k,.25);
+ mmView={k:k,x:W/2-(b.x0+b.x1)/2*k,y:H/2-(b.y0+b.y1)/2*k};
+ if(redraw)mmDraw();
+}
+function mmApplyView(){var g=document.getElementById('mmG');if(g)g.setAttribute('transform','translate('+mmView.x+','+mmView.y+') scale('+mmView.k+')')}
+function mmZoom(f){var stage=document.getElementById('mmStage');if(!stage)return;var W=stage.clientWidth/2,H=stage.clientHeight/2;mmView.x=W-(W-mmView.x)*f;mmView.y=H-(H-mmView.y)*f;mmView.k=Math.max(.2,Math.min(2.5,mmView.k*f));mmApplyView()}
+/* ---- node ops ---- */
+function mmSelNode(){var cur=mmCur();if(!cur)return null;if(!mmSel||!mmFind(cur.root,mmSel))mmSel=cur.root.id;return mmFind(cur.root,mmSel)}
+function mmAddChild(){var r=mmSelNode();if(!r)return;var n=mmNode(t('New idea','新想法'));r.node.children=r.node.children||[];r.node.children.push(n);r.node.collapsed=false;mmSel=n.id;save();mmDraw();mmEdit(n.id)}
+function mmAddSibling(){var r=mmSelNode();if(!r)return;if(!r.parent){mmAddChild();return}var n=mmNode(t('New idea','新想法'));var i=r.parent.children.indexOf(r.node);r.parent.children.splice(i+1,0,n);mmSel=n.id;save();mmDraw();mmEdit(n.id)}
+function mmDeleteNode(){var r=mmSelNode();if(!r||!r.parent)return;var i=r.parent.children.indexOf(r.node);r.parent.children.splice(i,1);mmSel=r.parent.id;save();mmDraw()}
+function mmToggleSel(){var r=mmSelNode();if(!r||!(r.node.children||[]).length)return;r.node.collapsed=!r.node.collapsed;save();mmDraw()}
+function mmEditSel(){if(mmSel)mmEdit(mmSel)}
+function mmEdit(id){
+ var stage=document.getElementById('mmStage'),cur=mmCur();if(!stage||!cur)return;
+ var r=mmFind(cur.root,id);if(!r)return;mmSel=id;mmDraw();
+ var el=stage.querySelector('.mmNode[data-id="'+id+'"]');if(!el)return;
+ var sr=stage.getBoundingClientRect(),nr=el.getBoundingClientRect();
+ var input=document.createElement('input');input.className='mmEditInput';input.value=r.node.text;
+ input.style.left=(nr.left-sr.left+nr.width/2)+'px';input.style.top=(nr.top-sr.top+nr.height/2)+'px';
+ input.style.width=Math.max(130,nr.width+30)+'px';
+ stage.appendChild(input);mmEditing=true;input.focus();input.select();
+ var done=false;
+ function commit(ok){if(done)return;done=true;mmEditing=false;if(ok&&input.value.trim()){r.node.text=input.value.trim();save()}input.remove();mmDraw();stage.focus({preventScroll:true})}
+ input.addEventListener('keydown',function(ev){ev.stopPropagation();if(ev.key==='Enter')commit(true);else if(ev.key==='Escape')commit(false);else if(ev.key==='Tab'){ev.preventDefault();commit(true);mmAddChild()}});
+ input.addEventListener('blur',function(){commit(true)});
+}
+/* ---- interactions ---- */
+function mmBind(){
+ var stage=document.getElementById('mmStage'),svg=document.getElementById('mmSvg');if(!stage||!svg)return;
+ var pointers={},pan=null,dragNode=null,pinch=null;
+ svg.addEventListener('wheel',function(ev){ev.preventDefault();var r=stage.getBoundingClientRect(),mx=ev.clientX-r.left,my=ev.clientY-r.top,f=ev.deltaY<0?1.1:1/1.1;var k2=Math.max(.2,Math.min(2.5,mmView.k*f));f=k2/mmView.k;mmView.x=mx-(mx-mmView.x)*f;mmView.y=my-(my-mmView.y)*f;mmView.k=k2;mmApplyView()},{passive:false});
+ svg.addEventListener('pointerdown',function(ev){
+  stage.focus({preventScroll:true});pointers[ev.pointerId]={x:ev.clientX,y:ev.clientY};
+  var tog=ev.target.closest&&ev.target.closest('[data-toggle]');
+  if(tog){var cur=mmCur(),r=mmFind(cur.root,tog.getAttribute('data-toggle'));if(r){r.node.collapsed=!r.node.collapsed;mmSel=r.node.id;save();mmDraw()}return}
+  var g=ev.target.closest&&ev.target.closest('.mmNode');
+  if(Object.keys(pointers).length===2){var pts=Object.values(pointers);pinch={d:Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y),k:mmView.k};pan=null;dragNode=null;return}
+  if(g){mmSel=g.getAttribute('data-id');dragNode={id:mmSel,x:ev.clientX,y:ev.clientY,moved:false};svg.querySelectorAll('.mmNode.sel').forEach(function(n){n.classList.remove('sel')});g.classList.add('sel');var act=document.getElementById('mmActions');if(act)act.classList.add('on')}
+  else pan={x:ev.clientX,y:ev.clientY,vx:mmView.x,vy:mmView.y};
+ });
+ svg.addEventListener('pointermove',function(ev){
+  if(pointers[ev.pointerId])pointers[ev.pointerId]={x:ev.clientX,y:ev.clientY};
+  if(pinch&&Object.keys(pointers).length===2){var pts=Object.values(pointers),d=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);if(pinch.d>0){var k2=Math.max(.2,Math.min(2.5,pinch.k*d/pinch.d));mmZoom(k2/mmView.k)}return}
+  if(dragNode){
+   if(Math.hypot(ev.clientX-dragNode.x,ev.clientY-dragNode.y)>7)dragNode.moved=true;
+   if(dragNode.moved){
+    svg.querySelectorAll('.mmNode.drop').forEach(function(n){n.classList.remove('drop')});
+    var under=document.elementFromPoint(ev.clientX,ev.clientY);
+    var g=under&&under.closest&&under.closest('.mmNode');
+    if(g&&g.getAttribute('data-id')!==dragNode.id)g.classList.add('drop');
+   }
+   return;
+  }
+  if(pan){mmView.x=pan.vx+(ev.clientX-pan.x);mmView.y=pan.vy+(ev.clientY-pan.y);mmApplyView()}
+ });
+ function up(ev){
+  delete pointers[ev.pointerId];
+  if(Object.keys(pointers).length<2)pinch=null;
+  if(dragNode&&dragNode.moved){
+   var under=document.elementFromPoint(ev.clientX,ev.clientY);
+   var g=under&&under.closest&&under.closest('.mmNode');
+   if(g){var targetId=g.getAttribute('data-id'),cur=mmCur();
+    var src=mmFind(cur.root,dragNode.id),dst=mmFind(cur.root,targetId);
+    if(src&&dst&&src.parent&&targetId!==dragNode.id&&!mmIsDesc(src.node,targetId)){
+     src.parent.children.splice(src.parent.children.indexOf(src.node),1);
+     dst.node.children=dst.node.children||[];dst.node.children.push(src.node);dst.node.collapsed=false;
+     mmSel=src.node.id;save();
+    }
+   }
+   mmDraw();
+  }
+  dragNode=null;pan=null;
+ }
+ svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',up);
+ svg.addEventListener('dblclick',function(ev){var g=ev.target.closest&&ev.target.closest('.mmNode');if(g)mmEdit(g.getAttribute('data-id'))});
+ stage.onkeydown=function(ev){
+  if(mmEditing)return;
+  if(ev.key==='Tab'){ev.preventDefault();mmAddChild()}
+  else if(ev.key==='Enter'){ev.preventDefault();mmAddSibling()}
+  else if(ev.key==='Delete'||ev.key==='Backspace'){ev.preventDefault();mmDeleteNode()}
+ };
+}
+function mmExport(){
+ var cur=mmCur();if(!cur)return;mmCompute(cur);var b=mmBBox(),pad=50;
+ var svg=document.getElementById('mmSvg');if(!svg)return;
+ var clone=svg.cloneNode(true),g=clone.querySelector('#mmG');
+ clone.setAttribute('xmlns','http://www.w3.org/2000/svg');
+ clone.setAttribute('width',b.x1-b.x0+pad*2);clone.setAttribute('height',b.y1-b.y0+pad*2);
+ clone.setAttribute('viewBox',(b.x0-pad)+' '+(b.y0-pad)+' '+(b.x1-b.x0+pad*2)+' '+(b.y1-b.y0+pad*2));
+ if(g)g.removeAttribute('transform');
+ var dark=document.documentElement.dataset.theme==='dark';
+ var bg=document.createElementNS('http://www.w3.org/2000/svg','rect');
+ bg.setAttribute('x',b.x0-pad);bg.setAttribute('y',b.y0-pad);bg.setAttribute('width',b.x1-b.x0+pad*2);bg.setAttribute('height',b.y1-b.y0+pad*2);
+ bg.setAttribute('fill',dark?'#1d1d1b':'#fbfaf7');clone.insertBefore(bg,clone.firstChild);
+ clone.querySelectorAll('.mmToggle').forEach(function(n){n.remove()});
+ var xml=new XMLSerializer().serializeToString(clone);
+ var img=new Image();
+ img.onload=function(){
+  var scale=2,canvas=document.createElement('canvas');
+  canvas.width=(b.x1-b.x0+pad*2)*scale;canvas.height=(b.y1-b.y0+pad*2)*scale;
+  var ctx=canvas.getContext('2d');ctx.scale(scale,scale);ctx.drawImage(img,0,0);
+  canvas.toBlob(function(blob){var a=document.createElement('a');a.download=cur.name+'.png';a.href=URL.createObjectURL(blob);document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href)},2000)},'image/png');
+ };
+ img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(xml);
+}
+function mmInit(){var cur=mmCur();if(!cur)return;if(!mmSel||!mmFind(cur.root,mmSel))mmSel=cur.root.id;mmFit(false);mmDraw()}
 </script>
 
 </html>
