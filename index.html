@@ -171,8 +171,12 @@ main:has(.dashNew){padding:14px 30px 12px!important;max-width:none}
  text-align:center;height:100%;width:100%}
 .dashPinnedCard .dashToolIcon{width:44px;height:44px;border-radius:14px;font-size:22px}
 .dashPinnedCard .dashTool b{font-size:14px}
-.dashTool .dashToolEdit{position:absolute;top:6px;right:8px;width:auto!important;height:auto!important;
- display:block!important;padding:3px 6px;z-index:2}
+.dashTool .dashToolEdit{position:absolute;top:6px;right:6px;width:28px!important;height:28px!important;
+ display:flex!important;align-items:center;justify-content:center;padding:0;z-index:2;border-radius:9px;
+ color:var(--muted);background:var(--surface);border:1px solid var(--line);
+ opacity:0;pointer-events:none;transition:opacity 200ms cubic-bezier(.23,1,.32,1)}
+.dashTool:hover .dashToolEdit,.dashTool:focus-within .dashToolEdit{opacity:1;pointer-events:auto}
+.dashPinnedCard .dashTool{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .dashToolboxCard .dashToolboxBtns{flex:1;grid-auto-rows:1fr}
 .dashToolboxCard .dashToolboxBtns button{height:100%}
 .dashBottomRow .dashProj{padding:12px 14px}
@@ -508,10 +512,10 @@ const qaDefaults=[['work','Work systems','工作系统'],['reports','Reports','�
 const qaIcons=['🌐','▤','▥','✉','▣','▦','📖','🔗'];
 function qaCats(){let a=[...qaDefaults.map(a=>({id:a[0],name:t(a[1],a[2])})),...(d.quickCategories||[])];return sortKeys('qa',a.map(x=>x.id)).map(k=>a.find(x=>x.id===k));}
 function qaCategory(x){return qaCats().find(c=>c.id===(x.cat||'other'))?.name||t('Other','未分类')}
-function qaPage(){return `<div class="qaShell"><div class="qaToolbar"><input placeholder="${t('Search name, URL or notes…','搜索名称、网址或备注…')}" value="${e(qaQuery)}" oninput="qaQuery=this.value;qaRefresh()"><button onclick="qaAddCategory()">＋ ${t('Category','分类')}</button><button class="primary" onclick="qaOpen(-1)">＋ ${t('New link','新增入口')}</button></div><div class="qaFilters">${[{id:'all',name:t('All','全部')},{id:'fav',name:t('Favorites','我的收藏')},...qaCats()].map((c,i)=>`<button class="${qaFilter===c.id?'primary':''}" onclick="qaFilter=qaCatsWithFilters()[${i}].id;render()">${e(c.name)}</button>`).join('')}<button class="sortIcon" title="${t('Sort categories','分类排序')}" aria-label="${t('Sort categories','分类排序')}" onclick="sortOpen('qa')"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 8 4-4 4 4M7 4v16m14-4-4 4-4-4m4 4V4"/></svg></button></div><div id="qaList" class="qaList">${qaCards()}</div></div>`}
+function qaPage(){return `<div class="qaShell"><div class="qaToolbar"><label class="qaSearch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg><input placeholder="${t('Search name, URL or notes…','搜索名称、网址或备注…')}" value="${e(qaQuery)}" oninput="qaQuery=this.value;qaRefresh()"></label><button class="qaGhost" onclick="qaAddCategory()">＋ ${t('Category','分类')}</button><button class="primary qaNew" onclick="qaOpen(-1)">＋ ${t('New link','新增入口')}</button></div><div class="qaFilters">${[{id:'all',name:t('All','全部')},{id:'fav',name:t('Favorites','我的收藏')},...qaCats()].map((c,i)=>`<button class="qaChip ${qaFilter===c.id?'qaChipOn':''}" onclick="qaFilter=qaCatsWithFilters()[${i}].id;render()">${e(c.name)}</button>`).join('')}<button class="sortIcon" title="${t('Sort categories','分类排序')}" aria-label="${t('Sort categories','分类排序')}" onclick="sortOpen('qa')"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 8 4-4 4 4M7 4v16m14-4-4 4-4-4m4 4V4"/></svg></button></div><div id="qaList" class="qaList">${qaCards()}</div></div>`}
 function qaCatsWithFilters(){return [{id:'all'},{id:'fav'},...qaCats()]}
 function qaRefresh(){document.getElementById('qaList').innerHTML=qaCards()}
-function qaCards(){let q=qaQuery.toLowerCase().trim(),a=d.links.map((x,i)=>({x,i})).filter(({x})=>(qaFilter==='all'||qaFilter==='fav'&&x.favorite||qaFilter===(x.cat||'other'))&&[x.name,x.url,x.note,qaCategory(x)].some(v=>String(v||'').toLowerCase().includes(q)));let card=({x,i},large)=>`<article class="qaCard ${large?'qaLarge':''}"><a class="qaLink" ${/^https?:\/\//i.test(x.url||'')?`href="${e(x.url)}" target="_blank" rel="noopener noreferrer"`:''}><span class="qaIcon">${qaIcons[x.icon]||qaIcons[0]}</span><span class="qaText"><b>${e(x.name)}</b><small>${e(x.note||qaCategory(x))}</small></span></a><button class="qaStar" title="${t('Favorite','收藏')}" onclick="qaFavorite(${i})">${x.favorite?'★':'☆'}</button><details class="qaMenu"><summary>⋯</summary><div><button onclick="qaOpen(${i})">${t('Edit','编辑')}</button><button onclick="del('links',${i})">${t('Delete','删除')}</button></div></details></article>`;let f=a.filter(z=>z.x.favorite),r=a.filter(z=>!z.x.favorite);return (f.length?`<h2 class="sortHeading">★ ${t('Favorites','我的收藏')}<button class="sortIcon" title="${t('Sort favorites','收藏排序')}" aria-label="${t('Sort favorites','收藏排序')}" onclick="sortOpen('favlinks')"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 8 4-4 4 4M7 4v16m14-4-4 4-4-4m4 4V4"/></svg></button></h2><div class="qaGrid">${f.map(z=>card(z,true)).join('')}</div>`:'')+(r.length?`<h2 class="sortHeading">${t('Links','全部入口')}<button class="sortIcon" title="${t('Sort links','入口排序')}" aria-label="${t('Sort links','入口排序')}" onclick="sortOpen('links')"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 8 4-4 4 4M7 4v16m14-4-4 4-4-4m4 4V4"/></svg></button></h2><div class="qaGrid">${r.map(z=>card(z,false)).join('')}</div>`:'')+(!a.length?`<p><small>${t('No links found.','暂无入口')}</small></p>`:'')}
+function qaCards(){let q=qaQuery.toLowerCase().trim(),a=d.links.map((x,i)=>({x,i})).filter(({x})=>(qaFilter==='all'||qaFilter==='fav'&&x.favorite||qaFilter===(x.cat||'other'))&&[x.name,x.url,x.note,qaCategory(x)].some(v=>String(v||'').toLowerCase().includes(q)));let initials=n=>{let w=String(n||'').trim().split(/\s+/).filter(Boolean);if(!w.length)return '✦';let a=w[0][0];if(w.length>1&&/[A-Za-z]/.test(a)&&/[A-Za-z]/.test(w[1][0]))return (a+w[1][0]).toUpperCase();return a.toUpperCase()};let badge=x=>{let ic=Number(x.icon)||0,host='';try{host=new URL(x.url).origin}catch(err){}let fav=!ic&&host?`<img class="qaFav" src="${e(host)}/favicon.ico" alt="" loading="lazy" onload="this.classList.add('ok')" onerror="this.remove()">`:'';let tint=[...String(x.cat||'other')].reduce((s,c)=>s+c.charCodeAt(0),0)%4;return `<span class="qaIcon qaTint${tint}">${ic?`<i class="qaGlyph">${qaIcons[ic]}</i>`:`<i class="qaInit">${e(initials(x.name))}</i>`}${fav}</span>`};let card=({x,i},large)=>`<article class="qaCard ${large?'qaLarge':''}"><a class="qaLink" ${/^https?:\/\//i.test(x.url||'')?`href="${e(x.url)}" target="_blank" rel="noopener noreferrer"`:''}>${badge(x)}<span class="qaText"><b>${e(x.name)}</b><small>${e(x.note||qaCategory(x))}</small></span></a><button class="qaStar ${x.favorite?'qaStarOn':''}" title="${t('Favorite','收藏')}" aria-label="${t('Favorite','收藏')}" onclick="qaFavorite(${i})"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.6 9.7l5.8-.8z"/></svg></button><details class="qaMenu"><summary aria-label="${t('More','更多')}">⋯</summary><div><button onclick="qaOpen(${i})">${t('Edit','编辑')}</button><button onclick="del('links',${i})">${t('Delete','删除')}</button></div></details></article>`;let f=a.filter(z=>z.x.favorite),r=a.filter(z=>!z.x.favorite);let head=(label,n,kind,title)=>`<h2 class="sortHeading qaGroup">${label}<span class="qaCount">${n}</span><button class="sortIcon" title="${title}" aria-label="${title}" onclick="sortOpen('${kind}')"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 8 4-4 4 4M7 4v16m14-4-4 4-4-4m4 4V4"/></svg></button></h2>`;return (f.length?head('★ '+t('Favorites','我的收藏'),f.length,'favlinks',t('Sort favorites','收藏排序'))+`<div class="qaGrid qaGridFav">${f.map(z=>card(z,true)).join('')}</div>`:'')+(r.length?head(t('Links','全部入口'),r.length,'links',t('Sort links','入口排序'))+`<div class="qaGrid">${r.map(z=>card(z,false)).join('')}</div>`:'')+(!a.length?`<div class="qaEmpty"><span>✦</span><p>${t('No links found.','暂无入口')}</p></div>`:'')}
 function qaFavorite(i){d.links[i].favorite=!d.links[i].favorite;save();qaRefresh()}
 function qaAddCategory(){let n=prompt(t('Category name','分类名称'));if(!n||!n.trim())return;n=n.trim();if(qaCats().some(c=>c.name===n))return; (d.quickCategories||=[]).push({id:'custom'+Date.now(),name:n});save();render()}
 function qaOpen(i){let x=d.links[i]||{},selected=Number(x.icon)||0;let el=document.createElement('div');el.className='calOverlay';el.innerHTML=`<section class="calModal qaModal" role="dialog" aria-modal="true"><button style="float:right" type="button" onclick="this.closest('.calOverlay').remove()">×</button><h2>${i<0?t('New link','新增入口'):t('Edit link','编辑入口')}</h2><form><label>${t('Name','名称')}<input id="qaName" required value="${e(x.name)}"></label><label>URL<input id="qaUrl" required type="url" value="${e(x.url)}" placeholder="https://..."></label><label>${t('Category','分类')}<select id="qaCat">${qaCats().map(c=>`<option value="${e(c.id)}" ${c.id===(x.cat||'other')?'selected':''}>${e(c.name)}</option>`).join('')}</select></label><label>${t('Icon','图标')}</label><div class="qaIcons">${qaIcons.map((v,j)=>`<button type="button" data-icon="${j}" class="${j===selected?'primary':''}">${v}</button>`).join('')}</div><label>${t('Notes','备注')}<input id="qaNote" value="${e(x.note)}"></label><label><input type="checkbox" id="qaFav" ${x.favorite?'checked':''}> ${t('Favorite','收藏')}</label><div class="qaPreview"><span class="qaIcon"></span><span><b></b><small></small></span></div><button class="primary" type="submit">${t('Save','保存')}</button> <button type="button" onclick="this.closest('.calOverlay').remove()">${t('Cancel','取消')}</button></form></section>`;document.body.append(el);let preview=()=>{el.querySelector('.qaPreview .qaIcon').textContent=qaIcons[selected];el.querySelector('.qaPreview b').textContent=val('qaName')||t('Name','名称');el.querySelector('.qaPreview small').textContent=val('qaNote')||el.querySelector('#qaCat').selectedOptions[0].textContent};el.querySelectorAll('[data-icon]').forEach(b=>b.onclick=()=>{selected=+b.dataset.icon;el.querySelectorAll('[data-icon]').forEach(z=>z.classList.toggle('primary',z===b));preview()});el.querySelector('form').oninput=preview;preview();el.querySelector('form').onsubmit=ev=>{ev.preventDefault();let u;try{u=new URL(val('qaUrl'));if(!['http:','https:'].includes(u.protocol))throw 0}catch{alert(t('Enter a valid HTTP(S) URL','请输入有效网址'));return}let name=val('qaName').trim();if(!name)return;let item={...x,name,url:u.href,cat:val('qaCat'),note:val('qaNote'),icon:selected,favorite:el.querySelector('#qaFav').checked};if(i<0)d.links.push(item);else d.links[i]=item;save();el.remove();render()}}
@@ -587,25 +591,27 @@ ${dashEditMode?`<div class="dashEditRow"><input id="dashBannerQuote" value="${e(
 <div class="dashGrid dashTopRow">
 <section class="dashCard">${head('今日待办事项',"Today's tasks",`<small>${doneCount} / ${todays.length} ${t('done','已完成')}</small>`)}
 <div class="dashAddRow"><input id="dashTaskInput" placeholder="${t('Type a task for today, press Enter','输入今天要做的事，回车添加')}" onkeydown="if(event.key==='Enter')dashAddTask()"><button class="primary" onclick="dashAddTask()">${t('Add','添加')}</button></div>
-<p class="dashHint">${t('Tick to complete, click text to edit, × to delete.','点左边方框完成，再点一次取消；点文字可修改，点 × 删除。')}</p>
 <div class="dashList">${todays.map(a=>`<div class="dashTodo ${a.x.done?'done':''}"><input type="checkbox" ${a.x.done?'checked':''} onchange="toggle(${a.i})" aria-label="${t('Complete','完成')}"><button class="dashTodoName" onclick="dashEditTask(${a.i})">${e(a.x.name)}${a.x.due&&a.x.due<now&&!a.x.done?` <small class="dashLate">${t('Overdue','逾期')} ${e(a.x.due)}</small>`:''}</button>${a.x.done?`<span class="dashDoneTag">${t('Done','已完成')}</span>`:''}<button class="dashX" onclick="del('tasks',${a.i})" aria-label="${t('Delete','删除')}">×</button></div>`).join('')||`<div class="dashEmpty">${t('Nothing for today yet.','今天还没有待办。')}</div>`}</div></section>
 <section class="dashCard dashWide">${head('日历时钟 · 下班倒计时 · 今晚活动','Calendar · Off-work countdown · Tonight',`<small>${mo+1}${t('',' 月')}</small>`)}
 <div class="dashCalWrap"><div class="dashCalLeft"><div class="dashCountdownBox"><div id="dashCountdown"><small>${t('until end of work','距离下班还有')}</small><strong>--:--:--</strong></div><small>${t('Off work','下班时间')} ${e(offWork)} · <button class="dashLinkBtn" onclick="dashEditMode=true;render()">${t('change','修改')}</button></small></div>
-<b class="dashSub">${t('Tonight','今晚活动提醒')}</b><p class="dashHint">${t("Today's schedule shows here automatically.",'当天日程会自动同步到这里。')}</p>
+<b class="dashSub">${t('Tonight','今晚活动提醒')}</b>
 <div class="dashList">${events.map(a=>`<div class="dashTodo"><span class="dashTime">${a.x.allDay!==false?t('All day','全天'):e(a.x.start||'')}</span><button class="dashTodoName" onclick="${a.milestone?`go(2);projectOpen(${a.i})`:`go(4);calOpen(${a.i},'${a.occ}')`}">${e(a.x.name)}</button>${a.milestone?'':`<button class="dashX" onclick="del('events',${a.i})">×</button>`}</div>`).join('')||`<div class="dashEmpty">${t('No events today.','今天暂无日程。')}</div>`}</div>
 <div class="dashAddRow"><input id="dashEventTime" type="time"><input id="dashEventName" placeholder="${t('Add an event for tonight','添加今晚活动')}" onkeydown="if(event.key==='Enter')dashAddEvent()"></div>
-<div class="dashSchedRow"><span>${t('Schedule reminders appear under Tonight on the day.','日程提醒（到当天自动进「今晚活动」）')}</span><span class="dashSchedBtns"><button class="dashGhost" onclick="go(4)">${t('Expand','展开')}</button><button class="dashGhost" onclick="dashAddEvent()">＋ ${t('Add event','添加日程')}</button></span></div></div>${miniCal}</div></section>
+<div class="dashSchedRow"><span>${t('Schedule reminders','日程提醒')}</span><span class="dashSchedBtns"><button class="dashGhost" onclick="go(4)">${t('Expand','展开')}</button><button class="dashGhost" onclick="dashAddEvent()">＋ ${t('Add event','添加日程')}</button></span></div></div>${miniCal}</div></section>
 </div><div class="dashBottomRow">
 <section class="dashCard">${head('近期重要待办（持续推进）','Key ongoing work',`<small>${projects.length} ${t('in progress','项在推进')}</small>`)}
-<div class="dashList">${projects.slice(0,6).map(a=>{let p=projectProgress(a.x);return `<div class="dashProj"><div class="dashProjTop"><button class="dashTodoName" onclick="go(2);projectOpen(${a.i})">${e(a.x.name)}</button><small>${a.x.due?t('Due','截止')+' '+e(a.x.due):''} <b id="dashProjPct${a.i}">${p}%</b></small><button class="dashX" onclick="del('projects',${a.i})">×</button></div><input type="range" min="0" max="100" value="${p}" class="dashRange" oninput="dashProjProgress(${a.i},this.value)" onchange="render()" aria-label="${t('Progress','进度')}"><small class="dashHint">${t('Drag to adjust progress','拖动调整进度')}</small></div>`}).join('')||`<div class="dashEmpty">${t('No active projects.','暂无进行中项目。')}</div>`}</div>
+<div class="dashList">${projects.slice(0,6).map(a=>{let p=projectProgress(a.x);return `<div class="dashProj"><div class="dashProjTop"><button class="dashTodoName" onclick="go(2);projectOpen(${a.i})">${e(a.x.name)}</button><small>${a.x.due?t('Due','截止')+' '+e(a.x.due):''} <b id="dashProjPct${a.i}">${p}%</b></small><button class="dashX" onclick="del('projects',${a.i})">×</button></div><input type="range" min="0" max="100" value="${p}" class="dashRange" oninput="dashProjProgress(${a.i},this.value)" onchange="render()" aria-label="${t('Progress','进度')}"></div>`}).join('')||`<div class="dashEmpty">${t('No active projects.','暂无进行中项目。')}</div>`}</div>
 <div class="dashAddRow"><input id="dashProjName" placeholder="${t('Key task name','重要事项名称')}" onkeydown="if(event.key==='Enter')dashAddProject()"><input id="dashProjDue" type="date"><button class="primary" onclick="dashAddProject()">${t('Add','添加')}</button></div></section>
-<section class="dashCard dashPinnedCard">${head('置顶的快捷入口','Pinned shortcuts',`<button class="dashLinkBtn" onclick="go(7)">${t('Customise','点右上“改”自定义')}</button>`)}
-<div class="dashTools">${tools.map(a=>`<div class="dashTool"><button class="dashToolEdit" onclick="qaOpen(${a.i})" title="${t('Edit','改')}">${t('Edit','改')}</button><a ${/^https?:\/\//i.test(a.x.url||'')?`href="${e(a.x.url)}" target="_blank" rel="noopener noreferrer"`:''}><span class="dashToolIcon">${qaIcons[Number(a.x.icon)||0]||'✦'}</span><b>${e(a.x.name)}</b></a></div>`).join('')}${tools.length<4?Array.from({length:4-tools.length},()=>`<div class="dashTool dashToolEmpty"><button onclick="go(7)"><span class="dashToolIcon">＋</span><b>${t('Add tool','添加入口')}</b></button></div>`).join(''):''}</div>
+<section class="dashCard dashPinnedCard">${head('置顶的快捷入口','Pinned shortcuts')}
+<div class="dashTools">${tools.map(a=>`<div class="dashTool" onpointerdown="dashToolPress(event,${a.i})" onpointerup="dashToolPressEnd()" onpointerleave="dashToolPressEnd()" onpointercancel="dashToolPressEnd()" oncontextmenu="if(dashPressFired)event.preventDefault()"><button class="dashToolEdit" onclick="qaOpen(${a.i})" title="${t('Edit shortcut','编辑入口')}" aria-label="${t('Edit shortcut','编辑入口')}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg></button><a onclick="return dashToolClick(event)" ${/^https?:\/\//i.test(a.x.url||'')?`href="${e(a.x.url)}" target="_blank" rel="noopener noreferrer"`:''}><span class="dashToolIcon">${qaIcons[Number(a.x.icon)||0]||'✦'}</span><b>${e(a.x.name)}</b></a></div>`).join('')}${tools.length<4?Array.from({length:4-tools.length},()=>`<div class="dashTool dashToolEmpty"><button onclick="go(7)"><span class="dashToolIcon">＋</span><b>${t('Add tool','添加入口')}</b></button></div>`).join(''):''}</div>
 </section>
 <section class="dashCard dashToolboxCard">${head('工具箱','Toolbox')}
 <div class="dashToolboxBtns"><button onclick="go(3)"><span>⚙</span>${t('Supply-chain toolbox','供应链工具箱')}<i>›</i></button><button onclick="go(6)"><span>文</span>${t('English hub','职场英语')}<i>›</i></button><button onclick="go(7)"><span>✦</span>${t('Quick access','快捷入口')}<i>›</i></button></div></section></div>
-<p class="dashFoot">${t("Today's workspace · tasks and notes save automatically on this device · use Edit mode to change the banner.",'今日工作台 · 待办与事项自动保存在这台设备上 · 点右上「编辑模式」可自己改文字')}</p>
 </div>`}
+let dashPressTimer=null,dashPressFired=false;
+function dashToolPress(ev,i){if(ev.pointerType==='mouse')return;dashPressFired=false;clearTimeout(dashPressTimer);dashPressTimer=setTimeout(()=>{dashPressFired=true;qaOpen(i)},550)}
+function dashToolPressEnd(){clearTimeout(dashPressTimer)}
+function dashToolClick(ev){if(dashPressFired){ev.preventDefault();dashPressFired=false;return false}return true}
 function dashQuick(k){if(k==='journal'){day=today();go(5);journalOpen(day);return}if(k==='event'){go(4);calNew(today());return}let el=document.createElement('div');el.className='calOverlay';el.innerHTML=`<div class="calModal"><button style="float:right" onclick="this.closest('.calOverlay').remove()">×</button><h2>${k==='task'?t('New task','新建待办'):k==='note'?t('New note','新建便签'):t('Work journal','工作日志')}</h2><form><input id="dqTitle" style="width:100%;${k==='journal'?'display:none':''}" ${k==='journal'?'':'required'} placeholder="${t('Title','标题')}">${k==='task'?`<p><input id="dqDue" type="date"><select id="dqPriority">${priorityOptions('Normal')}</select></p>`:''}<p><textarea id="dqBody" placeholder="${t('Details','内容')}">${k==='journal'?e(d.journal[today()]||''):''}</textarea></p><button class="primary">${t('Save','保存')}</button></form></div>`;document.body.append(el);el.querySelector('form').onsubmit=ev=>{ev.preventDefault();let n=val('dqTitle').trim(),b=val('dqBody');if(k!=='journal'&&!n)return;if(k==='task')d.tasks.push({name:n,created:today(),due:val('dqDue'),priority:val('dqPriority'),done:false,status:'Open',detail:b});else if(k==='note')d.notes.push({title:n,body:b,category:'Other',pin:false,updated:new Date().toISOString()});else d.journal[today()]=b;save();el.remove();render()}}
 
 function projectProgress(p){let m=p.milestones||[];return p.mode==='auto'?(m.length?Math.round(100*m.filter(x=>x.done).length/m.length):0):Math.max(0,Math.min(100,Number(p.progress)||0))}
@@ -2295,4 +2301,105 @@ function mmInit(){var cur=mmCur();if(!cur)return;if(!mmSel||!mmFind(cur.root,mmS
 })();
 </script>
 
+
+<style id="roxy-qa-2026">
+/* quick access page refresh: grayscale + champagne + serif */
+main:has(.qaShell){max-width:none}
+.qaShell{gap:14px!important}
+.qaToolbar{align-items:center}
+.qaSearch{position:relative;flex:1;min-width:200px;display:flex;align-items:center}
+.qaSearch svg{position:absolute;left:16px;width:17px;height:17px;color:var(--faint);pointer-events:none;transition:color .18s}
+.qaSearch:focus-within svg{color:var(--gold-ink)}
+.qaSearch input{flex:1;width:100%;border-radius:999px!important;padding:11px 18px 11px 42px!important;
+  background:var(--surface)!important;box-shadow:var(--shadow-sm)}
+.qaSearch input:focus{border-color:var(--gold2)!important;
+  box-shadow:0 0 0 4px color-mix(in srgb,var(--gold) 16%,transparent),var(--shadow-sm)}
+.qaGhost{background:var(--surface)!important;border:1px solid var(--line)!important;color:var(--ink2)!important;
+  border-radius:999px;padding:10px 18px;box-shadow:var(--shadow-sm)}
+.qaGhost:hover{border-color:var(--gold2)!important;color:var(--ink)!important;transform:translateY(-1px)}
+.qaNew{border-radius:999px;padding:10px 20px}
+.qaFilters{gap:8px!important;padding:2px 0}
+.qaChip{background:var(--surface)!important;border:1px solid var(--line)!important;color:var(--ink2)!important;
+  border-radius:999px;padding:7px 16px;font-size:13.5px;box-shadow:var(--shadow-sm);
+  transition:background .18s,color .18s,border-color .18s,transform .18s}
+.qaChip:hover{border-color:var(--gold2)!important;color:var(--ink)!important;transform:translateY(-1px)}
+.qaChipOn{background:var(--ink)!important;border-color:var(--ink)!important;color:var(--bg)!important;font-weight:600}
+html[data-theme="dark"] .qaChipOn{background:var(--gold)!important;border-color:var(--gold)!important;color:#1c1a14!important}
+.qaList{padding:8px 8px 24px!important;margin:-8px}
+.qaGroup{font-family:var(--serif);font-size:21px;font-weight:500;margin:22px 0 14px!important;color:var(--ink)}
+.qaGroup:first-child{margin-top:6px!important}
+.qaCount{font-family:var(--sans);font-size:12px;font-weight:600;color:var(--gold-ink);
+  background:var(--gold-soft);border-radius:999px;padding:1px 9px;font-variant-numeric:tabular-nums}
+.qaGrid{grid-template-columns:repeat(auto-fill,minmax(262px,1fr))!important;gap:16px!important}
+.qaGridFav{grid-template-columns:repeat(auto-fill,minmax(330px,1fr))!important}
+.qaCard{background:var(--surface)!important;border:1px solid var(--line)!important;border-radius:20px!important;
+  padding:18px!important;box-shadow:var(--shadow-sm);
+  transition:transform .25s ease-out,box-shadow .25s ease-out,border-color .25s ease-out}
+@media(hover:hover) and (pointer:fine){
+  .qaCard:hover{transform:translateY(-4px);border-color:color-mix(in srgb,var(--gold) 45%,var(--line))!important;
+    box-shadow:0 22px 44px rgba(28,28,30,.13),0 4px 14px rgba(28,28,30,.07)}
+  html[data-theme="dark"] .qaCard:hover{box-shadow:0 22px 44px rgba(0,0,0,.5),0 4px 14px rgba(0,0,0,.4)}
+}
+.qaCard:has(.qaLink:active){transform:scale(.98)}
+.qaLink{gap:14px!important;padding-right:52px!important;min-height:48px}
+.qaLarge .qaLink{flex-direction:row!important;align-items:center!important;min-height:64px}
+.qaIcon{position:relative;width:48px!important;height:48px!important;border-radius:15px!important;
+  overflow:hidden;flex:none}
+.qaLarge .qaIcon{width:56px!important;height:56px!important;border-radius:17px!important}
+.qaTint0{background:color-mix(in srgb,var(--gold) 20%,var(--surface))!important}
+.qaTint1{background:color-mix(in srgb,var(--ink) 7%,var(--surface))!important}
+.qaTint2{background:color-mix(in srgb,var(--gold) 11%,var(--surface))!important}
+.qaTint3{background:color-mix(in srgb,var(--gold-ink) 16%,var(--surface))!important}
+.qaInit{font-style:normal;font-family:var(--serif);font-size:19px;font-weight:600;letter-spacing:.02em;color:var(--gold-ink)}
+.qaLarge .qaInit{font-size:22px}
+.qaGlyph{font-style:normal;font-size:21px;color:var(--gold-ink)}
+.qaFav{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;padding:9px;
+  background:var(--surface);opacity:0;transition:opacity .2s}
+.qaFav.ok{opacity:1}
+.qaText b{display:block;font-size:15.5px;font-weight:600;color:var(--ink);line-height:1.35;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qaLarge .qaText b{font-family:var(--serif);font-size:19px;font-weight:500}
+.qaText small{display:block;margin-top:3px!important;font-size:12.5px;color:var(--muted)!important;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qaStar{top:12px!important;right:40px!important;border:0!important;background:transparent!important;
+  padding:5px!important;color:var(--faint);opacity:.35;border-radius:8px;
+  transition:opacity .18s,color .18s,transform .18s}
+.qaStar svg{width:17px;height:17px;display:block;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round}
+.qaStar:hover{color:var(--gold-ink);transform:scale(1.12)}
+.qaStarOn{opacity:1;color:var(--gold)}
+.qaStarOn svg{fill:var(--gold);stroke:var(--gold)}
+.qaMenu{top:12px!important;right:10px!important}
+.qaMenu summary{padding:3px 6px!important;color:var(--faint);opacity:.35;border-radius:8px;
+  font-size:17px;line-height:1;transition:opacity .18s,color .18s,background .18s}
+.qaMenu summary::-webkit-details-marker{display:none}
+.qaMenu summary:hover{color:var(--ink);background:var(--hover)}
+.qaCard:hover .qaStar,.qaCard:hover .qaMenu summary,
+.qaCard:focus-within .qaStar,.qaCard:focus-within .qaMenu summary,
+.qaMenu[open] summary{opacity:1}
+.qaMenu div{top:32px;border:1px solid var(--line)!important;border-radius:14px!important;
+  padding:6px!important;box-shadow:var(--shadow);background:var(--surface)!important;min-width:112px}
+.qaMenu div button{border:0!important;background:transparent!important;border-radius:9px!important;
+  padding:8px 12px!important;text-align:left;color:var(--ink2)!important}
+.qaMenu div button:hover{background:var(--hover)!important;color:var(--ink)!important}
+.qaEmpty{text-align:center;padding:64px 0;color:var(--faint)}
+.qaEmpty span{color:var(--gold);font-size:22px}
+.qaEmpty p{font-family:var(--serif);font-style:italic;font-size:17px;margin:10px 0 0;color:var(--muted)}
+@media(max-width:640px){
+  .qaGrid,.qaGridFav{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}
+  .qaCard{padding:14px!important;border-radius:17px!important}
+  .qaLink,.qaLarge .qaLink{flex-direction:column!important;align-items:flex-start!important;
+    gap:10px!important;padding-right:0!important;min-height:0}
+  .qaIcon,.qaLarge .qaIcon{width:44px!important;height:44px!important;border-radius:13px!important}
+  .qaText{width:100%}
+  .qaText b,.qaLarge .qaText b{font-family:var(--sans);font-size:14px;font-weight:600}
+  .qaStar{opacity:.55;right:34px!important;top:10px!important}
+  .qaMenu{top:10px!important;right:6px!important}
+  .qaMenu summary{opacity:.55}
+  .qaSearch{min-width:150px}
+}
+@media(prefers-reduced-motion:reduce){
+  .qaCard,.qaChip,.qaGhost,.qaStar,.qaMenu summary{transition:none}
+  .qaCard:hover{transform:none}
+}
+</style>
 </html>
