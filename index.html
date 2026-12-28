@@ -88,7 +88,7 @@ html[data-theme="dark"] .dashMiniToday{background:var(--gold);color:#1c1a14!impo
 .dashSchedBtns{display:flex;gap:8px}
 .dashNewsFoot{display:flex;justify-content:space-between;align-items:center;margin-top:12px;
  color:var(--muted);font-size:13px}
-.dashMiniMark{background:var(--gold-soft);color:var(--gold-ink)}
+.dashMiniMark{color:inherit}
 .dashNewsList{counter-reset:dashnews}
 .dashNewsList li::before{counter-increment:dashnews;content:counter(dashnews);
  color:var(--faint);flex:none;min-width:16px;text-align:right;font-variant-numeric:tabular-nums}
@@ -229,8 +229,8 @@ main:has(.dashNew){padding:14px 30px 12px!important;max-width:none}
   --gold:#b9975b; --gold2:#c9a86a; --gold-soft:#f3ead9; --gold-ink:#8a6f3e;
   --hover:#efede8; --shadow:0 14px 44px rgba(28,28,30,.055),0 2px 8px rgba(28,28,30,.04);
   --shadow-sm:0 6px 22px rgba(28,28,30,.05);
-  --serif:Georgia,"Times New Roman","Songti SC","STSong","SimSun",serif;
-  --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  --serif:Georgia,"Songti SC","SimSun","宋体",serif;
+  --sans:"Segoe UI","DengXian","等线","PingFang SC","Microsoft YaHei","微软雅黑",-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
 }
 html[data-theme="dark"]{
   --bg:#121211; --surface:#1d1d1b; --surface2:#232321; --ink:#f4f1ea; --ink2:#d8d5cc;
@@ -604,7 +604,7 @@ let events=calItems(now).filter(a=>!a.task);
 let projects=d.projects.map((x,i)=>({x,i})).filter(a=>projectStatus(a.x)!=='Done');
 let tools=[...d.links.map((x,i)=>({x,i})).filter(a=>a.x.favorite),...d.links.map((x,i)=>({x,i})).filter(a=>!a.x.favorite)].slice(0,4);
 let n=new Date(),y=n.getFullYear(),mo=n.getMonth(),first=new Date(y,mo,1),days=new Date(y,mo+1,0).getDate(),lead=(first.getDay()+6)%7;
-let miniCal=`<div class="dashMiniCal"><div class="dashMiniHead"><b>${y} ${t('','年 ')}${mo+1}${t('',' 月')}</b><small>${t('Today','今天')} ${n.getDate()} ${t('','日')} · ${t(days-n.getDate()+' days left this month','距本月结束还有 '+(days-n.getDate())+' 天')}</small></div><div class="dashMiniGrid">${(uiLanguage?['一','二','三','四','五','六','日']:['Mo','Tu','We','Th','Fr','Sa','Su']).map(w=>`<span class="dashMiniW">${w}</span>`).join('')}${Array.from({length:lead},()=>'<span></span>').join('')}${Array.from({length:days},(_,k)=>`<span class="${k+1===n.getDate()?'dashMiniToday':(d.events.some(ev=>(ev.due||'').startsWith(y+'-'+String(mo+1).padStart(2,'0')+'-'+String(k+1).padStart(2,'0')))?'dashMiniMark':'')}">${k+1}</span>`).join('')}</div></div>`;
+let miniCal=`<div class="dashMiniCal"><div class="dashMiniHead"><b>${y} ${t('','年 ')}${mo+1}${t('',' 月')}</b><small>${t('Today','今天')} ${n.getDate()} ${t('','日')} · ${t(days-n.getDate()+' days left this month','距本月结束还有 '+(days-n.getDate())+' 天')}</small></div><div class="dashMiniGrid">${(uiLanguage?['一','二','三','四','五','六','日']:['Mo','Tu','We','Th','Fr','Sa','Su']).map(w=>`<span class="dashMiniW">${w}</span>`).join('')}${Array.from({length:lead},()=>'<span></span>').join('')}${Array.from({length:days},(_,k)=>{let ds=y+'-'+String(mo+1).padStart(2,'0')+'-'+String(k+1).padStart(2,'0'),cnt=d.events.filter(ev=>(ev.due||'').startsWith(ds)).length;return `<span class="${k+1===n.getDate()?'dashMiniToday':''}${cnt?' dashMiniMark':''}"${cnt?` title="${cnt} ${t(cnt===1?'event':'events','项日程')}"`:''}><span class="dashMiniNum">${k+1}</span><span class="dashMiniDots" aria-hidden="true">${'<i></i>'.repeat(Math.min(cnt,3))}</span></span>`}).join('')}</div></div>`;
 let head=(zh,en,extra='')=>`<header class="dashCardHead"><b>${t(en,zh)}</b>${extra}</header>`;
 return `<div class="dashboard dashNew">
 <section class="dashBanner"><div class="dashBannerLeft"><h1>${e(title)}</h1><small>${e(dateStr)} · ${e(quote)}</small></div><div class="dashBannerRight"><div class="dashClock" id="dashClock">--:--:--</div><button class="dashGhost" onclick="dashEditMode=!dashEditMode;render()">✎ ${t('Edit mode','编辑模式')}</button></div>
@@ -1492,7 +1492,7 @@ enhanceAll(document);
 #cloudLog .muted{color:var(--muted,#8a8a85)}
 #cloudLogin{position:fixed;inset:0;z-index:999;background:rgba(28,28,30,.38);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;padding:20px}
 #cloudLogin .card{background:var(--surface,#fff);color:var(--ink,#1d1d1f);border-radius:24px;padding:34px 32px;width:min(400px,100%);box-shadow:0 24px 60px rgba(28,28,30,.22)}
-#cloudLogin h2{font-family:Georgia,'Songti SC',serif;font-weight:600;margin:0 0 4px;font-size:24px}
+#cloudLogin h2{font-family:Georgia,"Songti SC","SimSun","宋体",serif;font-weight:600;margin:0 0 4px;font-size:24px}
 #cloudLogin p{color:var(--muted,#8a8a85);font-size:13px;margin:0 0 20px;line-height:1.6}
 #cloudLogin label{display:block;font-size:12px;color:var(--muted,#8a8a85);margin:0 0 5px}
 #cloudLogin input{width:100%;box-sizing:border-box;padding:12px 14px;margin-bottom:12px;border:1px solid var(--line,#e6e2d8);border-radius:12px;background:transparent;color:inherit;font-size:14px}
@@ -2111,7 +2111,7 @@ function mmDraw(){
   var fill=p.depth===0?rootFill:surf,txt=p.depth===0?rootInk:ink;
   nodes+='<g class="mmNode'+(mmSel===node.id?' sel':'')+'" data-id="'+node.id+'" transform="translate('+p.x+','+p.y+')">'
    +'<rect x="'+(-w/2)+'" y="'+(-h/2)+'" width="'+w+'" height="'+h+'" rx="'+(h/2)+'" fill="'+fill+'" stroke="'+col+'" stroke-width="'+(p.depth===0?0:1.6)+'"/>'
-   +'<text text-anchor="middle" dominant-baseline="central" font-size="'+(p.depth===0?16:14)+'" font-weight="'+(p.depth<=1?600:400)+'" fill="'+txt+'" font-family="Georgia,Songti SC,serif" pointer-events="none">'+e(node.text)+'</text>';
+   +'<text text-anchor="middle" dominant-baseline="central" font-size="'+(p.depth===0?16:14)+'" font-weight="'+(p.depth<=1?600:400)+'" fill="'+txt+'" font-family="Georgia,Songti SC,SimSun,宋体,serif" pointer-events="none">'+e(node.text)+'</text>';
   if((node.children||[]).length){
    var tx=cur.layout==='radial'?0:w/2,ty=cur.layout==='radial'?h/2:0;
    nodes+='<g class="mmToggle" data-toggle="'+node.id+'" transform="translate('+tx+','+ty+')"><circle r="9" fill="'+surf+'" stroke="'+col+'" stroke-width="1.4"/><text text-anchor="middle" dominant-baseline="central" font-size="12" fill="'+ink+'" pointer-events="none">'+(node.collapsed?'+':'−')+'</text></g>';
@@ -2468,13 +2468,21 @@ html[data-theme="dark"] .qaIconPickOn{background:var(--gold)!important;border-co
 .taskAllClear{padding:14px 2px;color:var(--muted,#7a7a76);font-size:14px}
 .dashList .taskDoneFold{padding:9px 2px;font-size:13px;margin-top:2px}
 .dashDoneWrap .dashTodo{opacity:.65}
-.dashAllDone{font-family:var(--serif,Georgia,'Songti SC',serif);font-style:italic;text-align:center;padding:20px 0 8px;color:var(--muted,#7a7a76);font-size:15px;letter-spacing:.04em}
+.dashAllDone{font-family:var(--serif,Georgia,"Songti SC","SimSun","宋体",serif);font-style:italic;text-align:center;padding:20px 0 8px;color:var(--muted,#7a7a76);font-size:15px;letter-spacing:.04em}
 .dashTodo.tdLeaving{overflow:hidden;transition:opacity .38s ease-out,transform .38s ease-out,height .38s ease-out,padding .38s ease-out,margin .38s ease-out;opacity:0;transform:translateX(14px)}
 /* 周末区分：总览迷你月历 + 日历页月视图（周六/周日香槟金，今天选中态优先） */
 .dashMiniGrid span:nth-child(7n+6),.dashMiniGrid span:nth-child(7n){color:var(--gold-ink,#8a6d3b)}
 .dashMiniGrid span.dashMiniW:nth-child(7n+6),.dashMiniGrid span.dashMiniW:nth-child(7n){color:var(--gold-ink,#8a6d3b)!important;font-weight:600}
 .dashMiniGrid span:not(.dashMiniW):nth-child(7n+6),.dashMiniGrid span:not(.dashMiniW):nth-child(7n){background:color-mix(in srgb,var(--gold-soft,#f3ead8) 75%,transparent)}
-.dashMiniGrid span.dashMiniMark:nth-child(7n+6),.dashMiniGrid span.dashMiniMark:nth-child(7n){background:var(--gold-soft,#f3ead8);box-shadow:inset 0 0 0 1px var(--gold2,#c9a86a)}
+/* 有日程日期：数字下方小圆点（1-3 个），不再整格底色/描边，避免与周末列混淆 */
+.dashMiniGrid>span:not(.dashMiniW){display:flex;flex-direction:column;align-items:center;justify-content:center;padding:1.5px 0;line-height:1.15}
+.dashMiniGrid .dashMiniNum{padding:0;border-radius:0;color:inherit;background:transparent!important;box-shadow:none!important;line-height:1.15}
+.dashMiniGrid .dashMiniDots{display:flex;gap:3px;align-items:center;justify-content:center;height:5px;margin-top:1px;padding:0;background:transparent!important;box-shadow:none!important}
+.dashMiniGrid .dashMiniDots i{display:block;width:4px;height:4px;border-radius:50%;background:var(--gold,#b9975b)}
+.dashMiniGrid>span.dashMiniToday .dashMiniDots i{background:var(--gold2,#c9a86a)}
+html[data-theme="dark"] .dashMiniGrid>span.dashMiniToday .dashMiniDots i{background:#1c1a14}
+.dashMiniGrid>span.dashMiniMark:not(.dashMiniToday){background:transparent;box-shadow:none}
+.dashMiniGrid>span.dashMiniMark:not(.dashMiniW):nth-child(7n+6):not(.dashMiniToday),.dashMiniGrid>span.dashMiniMark:not(.dashMiniW):nth-child(7n):not(.dashMiniToday){background:color-mix(in srgb,var(--gold-soft,#f3ead8) 75%,transparent);box-shadow:none}
 .dashMiniGrid span.dashMiniToday{background:var(--ink,#1c1c1e);color:var(--surface,#fff)!important}
 html[data-theme="dark"] .dashMiniGrid span.dashMiniToday{background:var(--gold,#c9a86a);color:#1c1a14!important}
 .calPage .calweekday:nth-child(6),.calPage .calweekday:nth-child(7){color:var(--gold-ink,#8a6d3b)!important;font-weight:600}
