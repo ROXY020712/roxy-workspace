@@ -647,7 +647,7 @@ function milestoneAdd(){projectSync();let n=val('newMilestone').trim();if(!n)ret
 function milestoneRemove(i){projectSync();projectDraft.milestones.splice(i,1);render()}
 function projectSave(){projectSync();let p=projectDraft;p.name=p.name.trim();if(p.startDate&&p.due&&p.startDate>p.due)return alert(t('Start must precede due date','开始日期不能晚于截止日期'));if(!p.name)return alert(t('Enter a project name','请输入项目名称'));if(d.projects.some((x,i)=>i!==projectIndex&&x.name===p.name))return alert(t('Project name already exists','项目名称已存在'));if(p.milestones.some(m=>!m.name.trim()))return alert(t('Enter milestone names','请输入里程碑名称'));p.progress=projectProgress(p);if(projectIndex===-1)d.projects.push(p);else{let old=d.projects[projectIndex].name;if(old!==p.name)d.tasks.forEach(x=>{if(x.project===old)x.project=p.name});riRows().forEach(x=>{if(x.project===old)x.project=p.name});d.projects[projectIndex]=p}save();projectClose()}
 function projectDelete(){if(projectIndex<0)return projectClose();if(!confirm(t('Delete project? Linked tasks will be kept and unlinked.','删除项目？关联待办将保留并解除关联。')))return;trashTake('projects',projectIndex);save();projectClose()}
-function projectCards(){return `<div class="projectgrid">${d.projects.map((x,i)=>{let p=projectProgress(x),m=x.milestones||[],a=d.tasks.filter(z=>z.project===x.name),next=m.find(z=>!z.done);return `<div class="projectcard flipCard" tabindex="0" role="button" aria-expanded="false" aria-label="${e(x.name)}" onclick="flipProjectCard(event,this)" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();flipProjectCard(event,this)}"><div class="flipInner"><div class="flipFace flipFront"><div class="pfTop"><b>${e(x.name)}</b><span class="pfStatus">${statusLabel(projectStatus(x))}</span></div><small class="pfDates">${x.startDate?e(x.startDate)+' – ':''}${e(x.due||'—')}</small><div class="pfPct">${p}<small>%</small></div><div class="progress"><i style="width:${p}%"></i></div>${next?`<div class="pfNext"><small>${t('Next milestone','下一个里程碑')}</small>${e(next.name)}${next.due?' · '+e(next.due):''}</div>`:''}<div class="pfFoot"><small>${t('Milestones','里程碑')} ${m.filter(z=>z.done).length}/${m.length} · ${t('Tasks','待办')} ${a.filter(z=>z.done).length}/${a.length} · ${t('Open risks/issues','未关闭风险/问题')} ${riRows().filter(z=>z.project===x.name&&z.status!=='closed').length}</small><button type="button">${t('Details','详情')} ›</button></div></div><div class="flipFace flipBack"><div class="pdScroll">${projectDetailHTML(x)}</div><div class="pdActions"><button type="button" class="primary" data-no-flip onclick="projectEditFull(${i})">${t('Edit project','编辑项目')}</button><button type="button" data-flip-back>${t('Back','翻回')}</button></div></div></div></div>`}).join('')}</div>`}
+function projectCards(){return `<div class="projectgrid">${d.projects.map((x,i)=>{let p=projectProgress(x),m=x.milestones||[],a=d.tasks.filter(z=>z.project===x.name),next=m.find(z=>!z.done);return `<div class="projectcard flipCard" tabindex="0" role="button" aria-expanded="false" aria-label="${e(x.name)}" onclick="flipProjectCard(event,this)" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();flipProjectCard(event,this)}"><div class="flipInner"><div class="flipFace flipFront"><div class="pfTop"><b>${e(x.name)}</b><span class="pfStatus">${statusLabel(projectStatus(x))}</span></div><small class="pfDates">${x.startDate?e(x.startDate)+' – ':''}${e(x.due||'—')}</small><div class="pfPct">${p}<small>%</small></div><div class="progress"><i style="width:${p}%"></i></div>${next?`<div class="pfNext"><small>${t('Next milestone','下一个里程碑')}</small>${e(next.name)}${next.due?' · '+e(next.due):''}</div>`:''}<div class="pfFoot"><small>${t('Milestones','里程碑')} ${m.filter(z=>z.done).length}/${m.length} · ${t('Tasks','待办')} ${a.filter(z=>z.done).length}/${a.length} · ${t('Open risks/issues','未关闭风险/问题')} ${riRows().filter(z=>z.project===x.name&&z.status!=='closed').length}</small><button type="button">${t('Details','详情')} ›</button></div></div><div class="flipFace flipBack"><div class="pdScroll">${projectDetailHTML(x,'tabs')}</div><div class="pdActions"><button type="button" class="primary" data-no-flip onclick="projectEditFull(${i})">${t('Edit project','编辑项目')}</button></div></div></div></div>`}).join('')}</div>`}
 function projectPage(){let p=projectDraft;if(!p)return panel(`<button class="primary" onclick="projectOpen(-1)">＋ ${t('New project','新建项目')}</button>`+projectViewContent());let a=projectIndex<0?[]:d.tasks.map((x,i)=>({x,i})).filter(z=>z.x.project===d.projects[projectIndex].name);return panel(`<button class="primary" onclick="projectOpen(-1)">＋ ${t('New project','新建项目')}</button>`+projectViewContent())+`<div class="taskOverlay"><section class="taskModal" role="dialog" aria-modal="true"><header><h2>${t('Project details','项目详情')}</h2><button onclick="projectClose()">×</button></header><div class="taskModalBody"><label>${t('Name','项目名称')}<input id="pn" style="width:100%" value="${e(p.name)}"></label><div class="fields"><label>${t('Start date','开始日期')}<input id="pstart" type="date" value="${e(p.startDate||'')}"></label><label>${t('Due date','截止日期')}<input id="pd" type="date" value="${e(p.due||'')}"></label><label>${t('Status','状态')}<select id="ps">${['Open','Active','Paused','Done'].map(v=>`<option value="${v}" ${p.status===v?'selected':''}>${statusLabel(v)}</option>`).join('')}</select></label><label>${t('Progress mode','进度模式')}<select id="pm" onchange="projectRefresh()"><option value="manual" ${p.mode!=='auto'?'selected':''}>${t('Manual','手动')}</option><option value="auto" ${p.mode==='auto'?'selected':''}>${t('Milestones','自动（里程碑）')}</option></select></label>${p.mode==='auto'?`<b>${projectProgress(p)}%</b>`:`<label>${t('Progress %','进度 %')}<input id="pp" type="number" min="0" max="100" value="${projectProgress(p)}"></label>`}</div><div class="progress"><i style="width:${projectProgress(p)}%"></i></div><p><label>${t('Description','项目说明')}<textarea id="pb" style="height:70px;min-height:70px">${e(p.detail||'')}</textarea></label></p><h2>${t('Milestones','项目里程碑')}</h2>${p.milestones.map((m,i)=>`<div class="fields msRow" style="margin:8px 0" data-ms="${i}"><button type="button" class="msHandle" title="${t('Drag to reorder','拖拽调整顺序')}" aria-label="${t('Drag to reorder milestone','拖拽调整里程碑顺序')}" onpointerdown="msDragStart(event,this)" onkeydown="msHandleKey(event,this)">⠿</button><input id="mc${i}" type="checkbox" ${m.done?'checked':''} onchange="projectRefresh()"><input id="mn${i}" style="flex:1;min-width:100px" value="${e(m.name)}"><input id="md${i}" type="date" value="${e(m.due||'')}"><button onclick="milestoneRemove(${i})">×</button></div>`).join('')}<div class="fields"><input id="newMilestone" placeholder="${t('New milestone','新增里程碑')}"><button onclick="milestoneAdd()">＋</button></div><h2>${t('Linked tasks','关联待办')} · ${a.filter(z=>z.x.done).length}/${a.length}</h2>${a.map(({x,i})=>`<div class="line"><span style="${x.done?'text-decoration:line-through':''}">${x.done?'✓ ':''}${e(x.name)}</span><small>${e(x.due||'—')}</small></div>`).join('')||`<small>${t('Link tasks from My Tasks.','可在我的待办中关联项目。')}</small>`}</div><div class="fields taskModalFooter"><button class="primary" onclick="projectSave()">${t('Save','保存')}</button><button onclick="projectClose()">${t('Cancel','取消')}</button>${projectIndex>=0?`<button onclick="projectDelete()">${t('Delete','删除')}</button>`:''}</div></section></div>`}
 
 let noteCategory='';
@@ -2594,9 +2594,9 @@ html[data-theme="dark"] .dashMiniGrid span.dashMiniToday{background:var(--gold,#
 <style id="roxy-project-flip-2026">
 /* 项目卡片翻转详情 + 总览项目详情 + 里程碑拖拽排序（2026-12-29 Roxy 标黄需求） */
 .projectgrid{grid-template-columns:repeat(auto-fill,minmax(300px,390px))!important;gap:16px!important;justify-content:start}
-.flipCard{perspective:1400px;min-height:368px;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important;cursor:pointer;outline:none}
+.flipCard{perspective:1400px;min-height:396px;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important;cursor:pointer;outline:none}
 .flipCard:focus-visible .flipFace{border-color:var(--gold2)!important;box-shadow:0 0 0 4px color-mix(in srgb,var(--gold) 18%,transparent)}
-.flipInner{position:relative;width:100%;height:100%;min-height:368px;transform-style:preserve-3d;transition:transform .55s cubic-bezier(.22,.9,.28,1)}
+.flipInner{position:relative;width:100%;height:100%;min-height:396px;transform-style:preserve-3d;transition:transform .55s cubic-bezier(.22,.9,.28,1)}
 .flipCard.flipped .flipInner{transform:rotateY(180deg)}
 .flipFace{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:var(--surface);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow-sm);padding:20px;overflow:hidden;display:flex;flex-direction:column}
 .flipFront{transition:border-color .2s ease,box-shadow .2s ease,transform .2s ease}
@@ -2612,8 +2612,12 @@ html[data-theme="dark"] .dashMiniGrid span.dashMiniToday{background:var(--gold,#
 .pfNext small{display:block;letter-spacing:.08em;font-size:11px;text-transform:uppercase}
 .pfFoot{margin-top:auto;padding-top:16px;display:flex;align-items:center;justify-content:space-between;gap:10px}
 .pfFoot small{line-height:1.5}
-.flipBack .pdPct{font-size:30px}
-.flipBack .pdDesc{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.flipBack .pdPct{font-size:26px}
+.flipBack .pdHead h3{font-size:19px}
+.flipBack .progress{margin:8px 0}
+.flipBack .pdActions{margin-top:12px;padding-top:12px}
+.flipBack .pdActions button{padding:8px 18px}
+.flipBack .pdDesc{font-size:12.5px;margin-top:6px;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
 .flipBack .pdSec{margin-top:12px}
 .pdScroll{flex:1;min-height:0;overflow-y:auto;margin:-20px -20px 0;padding:20px 20px 4px}
 .pdHead{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}
@@ -2623,6 +2627,14 @@ html[data-theme="dark"] .dashMiniGrid span.dashMiniToday{background:var(--gold,#
 .pdChips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 2px}
 .pdChips span{font-size:12px;color:var(--ink2);background:var(--surface2);border:1px solid var(--line2);border-radius:999px;padding:3px 10px}
 .pdChips b{color:var(--gold-ink);font-weight:600}
+.pdTabs{display:flex;gap:3px;background:var(--surface2);border:1px solid var(--line2);border-radius:999px;padding:3px;margin-top:10px}
+.pdTab{flex:1;border:0!important;background:transparent;border-radius:999px;padding:6px 4px!important;font-size:13px;color:var(--muted)!important;white-space:nowrap}
+.pdTab b{font-weight:600;opacity:.75;margin-left:2px}
+.pdTab:hover{background:var(--hover);color:var(--ink)}
+.pdTab.active{background:var(--ink);color:var(--bg)!important}
+html[data-theme="dark"] .pdTab.active{background:var(--gold);color:#1c1a14!important}
+.pdPanel{margin-top:6px}
+.flipBack .pdRow{padding:5px 0;font-size:13px}
 .pdDesc{font-size:13.5px;color:var(--ink2);margin:10px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
 .pdSec{margin-top:16px}
 .pdSec>h4{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:0 0 8px;font-weight:600}
@@ -2654,7 +2666,7 @@ html[data-theme="dark"] .dashMiniGrid span.dashMiniToday{background:var(--gold,#
 <script>
 (function(){
   function pdEsc(v){return typeof e==='function'?e(v==null?'':v):String(v==null?'':v)}
-  window.projectDetailHTML=function(x){
+  window.projectDetailHTML=function(x,mode){
     var p=projectProgress(x),ms=x.milestones||[];
     var tasks=d.tasks.filter(function(z){return z.project===x.name});
     var openTasks=tasks.filter(function(z){return !z.done});
@@ -2686,22 +2698,43 @@ html[data-theme="dark"] .dashMiniGrid span.dashMiniToday{background:var(--gold,#
         +'<small class="'+(late?'pdLate':'')+'">'+pdEsc(z.due||'—')+(late?' · '+t('Overdue','逾期'):'')+'</small></div>';
     }).join('')+(openTasks.length>6?'<div class="pdEmpty">+'+(openTasks.length-6)+' '+t('more open tasks','项未完成待办')+'</div>':'')
       :'<div class="pdEmpty">'+t('No open linked tasks.','暂无未完成的关联待办。')+'</div>';
-    return '<div class="pdHead"><div><small>'+pdEsc(statusLabel(projectStatus(x)))+' · '+dates+'</small><h3>'+pdEsc(x.name)+'</h3></div>'
-      +'<div class="pdPct">'+p+'<small>%</small></div></div>'
-      +'<div class="progress"><i style="width:'+p+'%"></i></div>'
-      +'<div class="pdChips"><span>'+t('Milestones','里程碑')+' <b>'+ms.filter(function(m){return m.done}).length+'/'+ms.length+'</b></span>'
-      +'<span>'+t('Tasks','待办')+' <b>'+tasks.filter(function(z){return z.done}).length+'/'+tasks.length+'</b></span>'
-      +'<span>'+t('Open risks/issues','未关闭风险/问题')+' <b>'+openRisks.length+'</b></span></div>'
-      +(x.detail?'<p class="pdDesc">'+pdEsc(x.detail)+'</p>':'')
+    var msCount=ms.filter(function(m){return m.done}).length+'/'+ms.length;
+    var taskCount=tasks.filter(function(z){return z.done}).length+'/'+tasks.length;
+    var chipsHTML='<div class="pdChips"><span>'+t('Milestones','里程碑')+' <b>'+msCount+'</b></span>'
+      +'<span>'+t('Tasks','待办')+' <b>'+taskCount+'</b></span>'
+      +'<span>'+t('Open risks/issues','未关闭风险/问题')+' <b>'+openRisks.length+'</b></span></div>';
+    /* 卡片背面：里程碑/待办/风险问题分开成三个按钮，点哪个下面只显示哪个，不用滑动找 */
+    var tabsHTML='<div class="pdTabsWrap"><div class="pdTabs" role="tablist">'
+      +'<button type="button" data-no-flip class="pdTab active" onclick="pdTab(event,this,\'ms\')">'+t('Milestones','里程碑')+'<b>'+msCount+'</b></button>'
+      +'<button type="button" data-no-flip class="pdTab" onclick="pdTab(event,this,\'tasks\')">'+t('Tasks','待办')+'<b>'+taskCount+'</b></button>'
+      +'<button type="button" data-no-flip class="pdTab" onclick="pdTab(event,this,\'risks\')">'+t('Risks/issues','风险/问题')+'<b>'+openRisks.length+'</b></button></div>'
+      +'<div class="pdPanel" data-panel="ms">'+msHTML+'</div>'
+      +'<div class="pdPanel" data-panel="tasks" hidden>'+taskHTML+'</div>'
+      +'<div class="pdPanel" data-panel="risks" hidden>'+riskHTML+'</div></div>';
+    var allHTML=chipsHTML
       +'<div class="pdGrid"><section class="pdSec"><h4>'+t('Milestones','项目里程碑')+'</h4>'+msHTML+'</section>'
       +'<section class="pdSec"><h4>'+t('Risks & issues','风险与问题')+'</h4>'+riskHTML+'</section></div>'
       +'<section class="pdSec"><h4>'+t('Linked tasks','关联待办')+'</h4>'+taskHTML+'</section>';
+    return '<div class="pdHead"><div><small>'+pdEsc(statusLabel(projectStatus(x)))+' · '+dates+'</small><h3>'+pdEsc(x.name)+'</h3></div>'
+      +'<div class="pdPct">'+p+'<small>%</small></div></div>'
+      +'<div class="progress"><i style="width:'+p+'%"></i></div>'
+      +(x.detail?'<p class="pdDesc">'+pdEsc(x.detail)+'</p>':'')
+      +(mode==='tabs'?tabsHTML:allHTML);
   };
+  var pdDown=null;
+  document.addEventListener('pointerdown',function(e){pdDown=[e.clientX,e.clientY]},true);
   window.flipProjectCard=function(ev,card){
     if(ev.target.closest&&ev.target.closest('[data-no-flip]'))return;
-    if(card.classList.contains('flipped')&&!(ev.target.closest&&ev.target.closest('[data-flip-back]'))&&ev.type==='click')return;
+    /* 拖动/滑动后松手不算点击，避免误翻 */
+    if(ev.type==='click'&&pdDown&&Math.hypot(ev.clientX-pdDown[0],ev.clientY-pdDown[1])>8)return;
     card.classList.toggle('flipped');
     card.setAttribute('aria-expanded',card.classList.contains('flipped'));
+  };
+  window.pdTab=function(ev,btn,key){
+    ev.stopPropagation();
+    var wrap=btn.closest('.pdTabsWrap');if(!wrap)return;
+    wrap.querySelectorAll('.pdTab').forEach(function(b){b.classList.toggle('active',b===btn)});
+    wrap.querySelectorAll('.pdPanel').forEach(function(p){p.hidden=p.dataset.panel!==key});
   };
   window.projectEditFull=function(i){
     document.querySelectorAll('.projectDetailOverlay').forEach(function(el){el.remove()});
