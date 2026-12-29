@@ -621,7 +621,7 @@ ${dashEditMode?`<div class="dashEditRow"><input id="dashBannerQuote" value="${e(
 <div class="dashSchedRow"><span>${t('Schedule reminders','日程提醒')}</span><span class="dashSchedBtns"><button class="dashGhost" onclick="go(4)">${t('Expand','展开')}</button><button class="dashGhost" onclick="dashAddEvent()">＋ ${t('Add event','添加日程')}</button></span></div></div>${miniCal}</div></section>
 </div><div class="dashBottomRow">
 <section class="dashCard">${head('近期重要待办（持续推进）','Key ongoing work',`<small>${projects.length} ${t('in progress','项在推进')}</small>`)}
-<div class="dashList">${projects.slice(0,6).map(a=>{let p=projectProgress(a.x);return `<div class="dashProj"><div class="dashProjTop"><button class="dashTodoName" onclick="go(2);projectOpen(${a.i})">${e(a.x.name)}</button><small>${a.x.due?t('Due','截止')+' '+e(a.x.due):''} <b id="dashProjPct${a.i}">${p}%</b></small><button class="dashX" onclick="del('projects',${a.i})">×</button></div><input type="range" min="0" max="100" value="${p}" class="dashRange" oninput="dashProjProgress(${a.i},this.value)" onchange="render()" aria-label="${t('Progress','进度')}"></div>`}).join('')||`<div class="dashEmpty">${t('No active projects.','暂无进行中项目。')}</div>`}</div>
+<div class="dashList">${projects.slice(0,6).map(a=>{let p=projectProgress(a.x);return `<div class="dashProj"><div class="dashProjTop"><button class="dashTodoName" onclick="projectDetailOpen(${a.i})">${e(a.x.name)}</button><small>${a.x.due?t('Due','截止')+' '+e(a.x.due):''} <b id="dashProjPct${a.i}">${p}%</b></small><button class="dashX" onclick="del('projects',${a.i})">×</button></div><input type="range" min="0" max="100" value="${p}" class="dashRange" oninput="dashProjProgress(${a.i},this.value)" onchange="render()" aria-label="${t('Progress','进度')}"></div>`}).join('')||`<div class="dashEmpty">${t('No active projects.','暂无进行中项目。')}</div>`}</div>
 <div class="dashAddRow"><input id="dashProjName" placeholder="${t('Key task name','重要事项名称')}" onkeydown="if(event.key==='Enter')dashAddProject()"><input id="dashProjDue" type="date"><button class="primary" onclick="dashAddProject()">${t('Add','添加')}</button></div></section>
 <section class="dashCard dashPinnedCard">${head('置顶的快捷入口','Pinned shortcuts')}
 <div class="dashTools">${tools.map(a=>`<div class="dashTool" onpointerdown="dashToolPress(event,${a.i})" onpointerup="dashToolPressEnd()" onpointerleave="dashToolPressEnd()" onpointercancel="dashToolPressEnd()" oncontextmenu="if(dashPressFired)event.preventDefault()"><button class="dashToolEdit" onclick="qaOpen(${a.i})" title="${t('Edit shortcut','编辑入口')}" aria-label="${t('Edit shortcut','编辑入口')}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg></button><a onclick="return dashToolClick(event)" ${/^https?:\/\//i.test(a.x.url||'')?`href="${e(a.x.url)}" target="_blank" rel="noopener noreferrer"`:''}><span class="dashToolIcon">${qaDashIcon(a.x)}</span><b>${e(a.x.name)}</b></a></div>`).join('')}${tools.length<4?Array.from({length:4-tools.length},()=>`<div class="dashTool dashToolEmpty"><button onclick="go(7)"><span class="dashToolIcon">＋</span><b>${t('Add tool','添加入口')}</b></button></div>`).join(''):''}</div>
@@ -647,8 +647,8 @@ function milestoneAdd(){projectSync();let n=val('newMilestone').trim();if(!n)ret
 function milestoneRemove(i){projectSync();projectDraft.milestones.splice(i,1);render()}
 function projectSave(){projectSync();let p=projectDraft;p.name=p.name.trim();if(p.startDate&&p.due&&p.startDate>p.due)return alert(t('Start must precede due date','开始日期不能晚于截止日期'));if(!p.name)return alert(t('Enter a project name','请输入项目名称'));if(d.projects.some((x,i)=>i!==projectIndex&&x.name===p.name))return alert(t('Project name already exists','项目名称已存在'));if(p.milestones.some(m=>!m.name.trim()))return alert(t('Enter milestone names','请输入里程碑名称'));p.progress=projectProgress(p);if(projectIndex===-1)d.projects.push(p);else{let old=d.projects[projectIndex].name;if(old!==p.name)d.tasks.forEach(x=>{if(x.project===old)x.project=p.name});riRows().forEach(x=>{if(x.project===old)x.project=p.name});d.projects[projectIndex]=p}save();projectClose()}
 function projectDelete(){if(projectIndex<0)return projectClose();if(!confirm(t('Delete project? Linked tasks will be kept and unlinked.','删除项目？关联待办将保留并解除关联。')))return;trashTake('projects',projectIndex);save();projectClose()}
-function projectCards(){return `<div class="projectgrid">${d.projects.map((x,i)=>{let p=projectProgress(x),m=x.milestones||[],a=d.tasks.filter(z=>z.project===x.name);return `<div class="projectcard"><b>${e(x.name)}</b><p><small>${statusLabel(projectStatus(x))} · ${e(x.due||'—')}</small></p><div class="progress"><i style="width:${p}%"></i></div><small>${p}% · ${t('Milestones','里程碑')} ${m.filter(z=>z.done).length}/${m.length} · ${t('Tasks','待办')} ${a.filter(z=>z.done).length}/${a.length} · ${t('Open risks/issues','未关闭风险/问题')} ${riRows().filter(z=>z.project===x.name&&z.status!=='closed').length}</small><p><button onclick="projectOpen(${i})">${t('Details','详情')}</button></p></div>`}).join('')}</div>`}
-function projectPage(){let p=projectDraft;if(!p)return panel(`<button class="primary" onclick="projectOpen(-1)">＋ ${t('New project','新建项目')}</button>`+projectViewContent());let a=projectIndex<0?[]:d.tasks.map((x,i)=>({x,i})).filter(z=>z.x.project===d.projects[projectIndex].name);return panel(`<button class="primary" onclick="projectOpen(-1)">＋ ${t('New project','新建项目')}</button>`+projectViewContent())+`<div class="taskOverlay"><section class="taskModal" role="dialog" aria-modal="true"><header><h2>${t('Project details','项目详情')}</h2><button onclick="projectClose()">×</button></header><div class="taskModalBody"><label>${t('Name','项目名称')}<input id="pn" style="width:100%" value="${e(p.name)}"></label><div class="fields"><label>${t('Start date','开始日期')}<input id="pstart" type="date" value="${e(p.startDate||'')}"></label><label>${t('Due date','截止日期')}<input id="pd" type="date" value="${e(p.due||'')}"></label><label>${t('Status','状态')}<select id="ps">${['Open','Active','Paused','Done'].map(v=>`<option value="${v}" ${p.status===v?'selected':''}>${statusLabel(v)}</option>`).join('')}</select></label><label>${t('Progress mode','进度模式')}<select id="pm" onchange="projectRefresh()"><option value="manual" ${p.mode!=='auto'?'selected':''}>${t('Manual','手动')}</option><option value="auto" ${p.mode==='auto'?'selected':''}>${t('Milestones','自动（里程碑）')}</option></select></label>${p.mode==='auto'?`<b>${projectProgress(p)}%</b>`:`<label>${t('Progress %','进度 %')}<input id="pp" type="number" min="0" max="100" value="${projectProgress(p)}"></label>`}</div><div class="progress"><i style="width:${projectProgress(p)}%"></i></div><p><label>${t('Description','项目说明')}<textarea id="pb" style="height:70px;min-height:70px">${e(p.detail||'')}</textarea></label></p><h2>${t('Milestones','项目里程碑')}</h2>${p.milestones.map((m,i)=>`<div class="fields" style="margin:8px 0"><input id="mc${i}" type="checkbox" ${m.done?'checked':''} onchange="projectRefresh()"><input id="mn${i}" style="flex:1;min-width:100px" value="${e(m.name)}"><input id="md${i}" type="date" value="${e(m.due||'')}"><button onclick="milestoneRemove(${i})">×</button></div>`).join('')}<div class="fields"><input id="newMilestone" placeholder="${t('New milestone','新增里程碑')}"><button onclick="milestoneAdd()">＋</button></div><h2>${t('Linked tasks','关联待办')} · ${a.filter(z=>z.x.done).length}/${a.length}</h2>${a.map(({x,i})=>`<div class="line"><span style="${x.done?'text-decoration:line-through':''}">${x.done?'✓ ':''}${e(x.name)}</span><small>${e(x.due||'—')}</small></div>`).join('')||`<small>${t('Link tasks from My Tasks.','可在我的待办中关联项目。')}</small>`}</div><div class="fields taskModalFooter"><button class="primary" onclick="projectSave()">${t('Save','保存')}</button><button onclick="projectClose()">${t('Cancel','取消')}</button>${projectIndex>=0?`<button onclick="projectDelete()">${t('Delete','删除')}</button>`:''}</div></section></div>`}
+function projectCards(){return `<div class="projectgrid">${d.projects.map((x,i)=>{let p=projectProgress(x),m=x.milestones||[],a=d.tasks.filter(z=>z.project===x.name),next=m.find(z=>!z.done);return `<div class="projectcard flipCard" tabindex="0" role="button" aria-expanded="false" aria-label="${e(x.name)}" onclick="flipProjectCard(event,this)" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();flipProjectCard(event,this)}"><div class="flipInner"><div class="flipFace flipFront"><div class="pfTop"><b>${e(x.name)}</b><span class="pfStatus">${statusLabel(projectStatus(x))}</span></div><small class="pfDates">${x.startDate?e(x.startDate)+' – ':''}${e(x.due||'—')}</small><div class="pfPct">${p}<small>%</small></div><div class="progress"><i style="width:${p}%"></i></div>${next?`<div class="pfNext"><small>${t('Next milestone','下一个里程碑')}</small>${e(next.name)}${next.due?' · '+e(next.due):''}</div>`:''}<div class="pfFoot"><small>${t('Milestones','里程碑')} ${m.filter(z=>z.done).length}/${m.length} · ${t('Tasks','待办')} ${a.filter(z=>z.done).length}/${a.length} · ${t('Open risks/issues','未关闭风险/问题')} ${riRows().filter(z=>z.project===x.name&&z.status!=='closed').length}</small><button type="button">${t('Details','详情')} ›</button></div></div><div class="flipFace flipBack"><div class="pdScroll">${projectDetailHTML(x)}</div><div class="pdActions"><button type="button" class="primary" data-no-flip onclick="projectEditFull(${i})">${t('Edit project','编辑项目')}</button><button type="button" data-flip-back>${t('Back','翻回')}</button></div></div></div></div>`}).join('')}</div>`}
+function projectPage(){let p=projectDraft;if(!p)return panel(`<button class="primary" onclick="projectOpen(-1)">＋ ${t('New project','新建项目')}</button>`+projectViewContent());let a=projectIndex<0?[]:d.tasks.map((x,i)=>({x,i})).filter(z=>z.x.project===d.projects[projectIndex].name);return panel(`<button class="primary" onclick="projectOpen(-1)">＋ ${t('New project','新建项目')}</button>`+projectViewContent())+`<div class="taskOverlay"><section class="taskModal" role="dialog" aria-modal="true"><header><h2>${t('Project details','项目详情')}</h2><button onclick="projectClose()">×</button></header><div class="taskModalBody"><label>${t('Name','项目名称')}<input id="pn" style="width:100%" value="${e(p.name)}"></label><div class="fields"><label>${t('Start date','开始日期')}<input id="pstart" type="date" value="${e(p.startDate||'')}"></label><label>${t('Due date','截止日期')}<input id="pd" type="date" value="${e(p.due||'')}"></label><label>${t('Status','状态')}<select id="ps">${['Open','Active','Paused','Done'].map(v=>`<option value="${v}" ${p.status===v?'selected':''}>${statusLabel(v)}</option>`).join('')}</select></label><label>${t('Progress mode','进度模式')}<select id="pm" onchange="projectRefresh()"><option value="manual" ${p.mode!=='auto'?'selected':''}>${t('Manual','手动')}</option><option value="auto" ${p.mode==='auto'?'selected':''}>${t('Milestones','自动（里程碑）')}</option></select></label>${p.mode==='auto'?`<b>${projectProgress(p)}%</b>`:`<label>${t('Progress %','进度 %')}<input id="pp" type="number" min="0" max="100" value="${projectProgress(p)}"></label>`}</div><div class="progress"><i style="width:${projectProgress(p)}%"></i></div><p><label>${t('Description','项目说明')}<textarea id="pb" style="height:70px;min-height:70px">${e(p.detail||'')}</textarea></label></p><h2>${t('Milestones','项目里程碑')}</h2>${p.milestones.map((m,i)=>`<div class="fields msRow" style="margin:8px 0" data-ms="${i}"><button type="button" class="msHandle" title="${t('Drag to reorder','拖拽调整顺序')}" aria-label="${t('Drag to reorder milestone','拖拽调整里程碑顺序')}" onpointerdown="msDragStart(event,this)" onkeydown="msHandleKey(event,this)">⠿</button><input id="mc${i}" type="checkbox" ${m.done?'checked':''} onchange="projectRefresh()"><input id="mn${i}" style="flex:1;min-width:100px" value="${e(m.name)}"><input id="md${i}" type="date" value="${e(m.due||'')}"><button onclick="milestoneRemove(${i})">×</button></div>`).join('')}<div class="fields"><input id="newMilestone" placeholder="${t('New milestone','新增里程碑')}"><button onclick="milestoneAdd()">＋</button></div><h2>${t('Linked tasks','关联待办')} · ${a.filter(z=>z.x.done).length}/${a.length}</h2>${a.map(({x,i})=>`<div class="line"><span style="${x.done?'text-decoration:line-through':''}">${x.done?'✓ ':''}${e(x.name)}</span><small>${e(x.due||'—')}</small></div>`).join('')||`<small>${t('Link tasks from My Tasks.','可在我的待办中关联项目。')}</small>`}</div><div class="fields taskModalFooter"><button class="primary" onclick="projectSave()">${t('Save','保存')}</button><button onclick="projectClose()">${t('Cancel','取消')}</button>${projectIndex>=0?`<button onclick="projectDelete()">${t('Delete','删除')}</button>`:''}</div></section></div>`}
 
 let noteCategory='';
 function noteCats(){return sortKeys('note',[...new Set(['Meeting','Idea','Follow-up','Other',...(d.noteCategories||[]),...d.notes.map(n=>n.category).filter(Boolean)])])}
@@ -2588,6 +2588,195 @@ html[data-theme="dark"] .dashMiniGrid span.dashMiniToday{background:var(--gold,#
       return;
     }
     origToggle(i);
+  };
+})();
+</script>
+<style id="roxy-project-flip-2026">
+/* 项目卡片翻转详情 + 总览项目详情 + 里程碑拖拽排序（2026-12-29 Roxy 标黄需求） */
+.projectgrid{grid-template-columns:repeat(auto-fill,minmax(300px,390px))!important;gap:16px!important;justify-content:start}
+.flipCard{perspective:1400px;min-height:368px;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important;cursor:pointer;outline:none}
+.flipCard:focus-visible .flipFace{border-color:var(--gold2)!important;box-shadow:0 0 0 4px color-mix(in srgb,var(--gold) 18%,transparent)}
+.flipInner{position:relative;width:100%;height:100%;min-height:368px;transform-style:preserve-3d;transition:transform .55s cubic-bezier(.22,.9,.28,1)}
+.flipCard.flipped .flipInner{transform:rotateY(180deg)}
+.flipFace{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:var(--surface);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow-sm);padding:20px;overflow:hidden;display:flex;flex-direction:column}
+.flipFront{transition:border-color .2s ease,box-shadow .2s ease,transform .2s ease}
+@media(hover:hover){.flipCard:not(.flipped):hover .flipFront{border-color:color-mix(in srgb,var(--gold) 45%,var(--line));box-shadow:var(--shadow);transform:translateY(-2px)}}
+.flipBack{transform:rotateY(180deg);overflow:hidden;cursor:default;background:linear-gradient(180deg,var(--surface),var(--surface2))}
+.pfTop{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.pfTop b{font-family:var(--serif);font-size:21px;font-weight:500;line-height:1.3;overflow-wrap:anywhere}
+.pfStatus{flex:none;font-size:12px;color:var(--gold-ink);background:var(--gold-soft);border-radius:999px;padding:3px 10px}
+.pfDates{margin-top:6px}
+.pfPct{font-family:var(--serif);font-size:52px;line-height:1;margin:18px 0 4px;color:var(--ink)}
+.pfPct small{font-size:20px;color:var(--muted)!important}
+.pfNext{margin-top:14px;padding:12px 14px;border:1px solid var(--line2);border-radius:14px;background:var(--surface2);font-size:13.5px}
+.pfNext small{display:block;letter-spacing:.08em;font-size:11px;text-transform:uppercase}
+.pfFoot{margin-top:auto;padding-top:16px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.pfFoot small{line-height:1.5}
+.flipBack .pdPct{font-size:30px}
+.flipBack .pdDesc{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.flipBack .pdSec{margin-top:12px}
+.pdScroll{flex:1;min-height:0;overflow-y:auto;margin:-20px -20px 0;padding:20px 20px 4px}
+.pdHead{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}
+.pdHead h3{font-family:var(--serif);font-size:22px;font-weight:500;margin:2px 0 0;line-height:1.3;overflow-wrap:anywhere}
+.pdPct{font-family:var(--serif);font-size:38px;line-height:1;color:var(--gold-ink);flex:none}
+.pdPct small{font-size:16px;color:var(--muted)!important}
+.pdChips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 2px}
+.pdChips span{font-size:12px;color:var(--ink2);background:var(--surface2);border:1px solid var(--line2);border-radius:999px;padding:3px 10px}
+.pdChips b{color:var(--gold-ink);font-weight:600}
+.pdDesc{font-size:13.5px;color:var(--ink2);margin:10px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.pdSec{margin-top:16px}
+.pdSec>h4{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:0 0 8px;font-weight:600}
+.pdRow{display:flex;align-items:baseline;gap:8px;padding:7px 0;border-bottom:1px solid var(--line2);font-size:13.5px}
+.pdRow:last-child{border-bottom:0}
+.pdRow .pdName{flex:1;min-width:0;overflow-wrap:anywhere}
+.pdRow small{flex:none;text-align:right}
+.pdMark{flex:none;width:18px;height:18px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:11px;align-self:center;border:1px solid var(--line);color:transparent}
+.pdMark.done{background:var(--gold);border-color:var(--gold);color:#fff}
+.pdMark.next{border-color:var(--gold2);box-shadow:0 0 0 3px color-mix(in srgb,var(--gold) 18%,transparent)}
+.pdRow.isDone .pdName{color:var(--muted);text-decoration:line-through}
+.pdTag{flex:none;font-size:11px;color:var(--gold-ink);background:var(--gold-soft);border-radius:999px;padding:2px 8px}
+.pdTag.risk{color:#a34c35;background:color-mix(in srgb,#a34c35 12%,var(--surface))}
+.pdTag.issue{color:#98621d;background:color-mix(in srgb,#98621d 12%,var(--surface))}
+.pdLate{color:#a34c35!important;font-weight:600}
+.pdEmpty{font-size:13px;color:var(--muted);padding:4px 0}
+.pdActions{display:flex;gap:8px;margin-top:18px;padding-top:14px;border-top:1px solid var(--line2)}
+.pdActions .primary{flex:1}
+.projectDetailOverlay .projectDetailModal{width:min(760px,94vw);max-height:90dvh;overflow-y:auto;background:var(--surface);border:1px solid var(--line);border-radius:24px;padding:24px;box-shadow:var(--shadow)}
+.projectDetailModal .pdGrid{display:grid;grid-template-columns:1fr 1fr;gap:0 28px}
+@media(max-width:640px){.projectDetailModal .pdGrid{grid-template-columns:1fr}.flipCard,.flipInner{min-height:348px}.projectgrid{grid-template-columns:1fr!important}}
+.msRow{align-items:center!important;padding:6px 8px;border:1px solid transparent;border-radius:14px;background:var(--surface2)}
+.msHandle{flex:none;border:0!important;background:transparent!important;color:var(--faint);cursor:grab;padding:6px 4px!important;font-size:15px;line-height:1;touch-action:none;user-select:none;-webkit-user-select:none}
+.msHandle:hover{color:var(--gold-ink)}
+.msHandle:active{cursor:grabbing}
+.msRow.msDragging{position:relative;z-index:5;background:var(--gold-soft);border-color:var(--gold2);box-shadow:var(--shadow);opacity:.96}
+@media(prefers-reduced-motion:reduce){.flipInner{transition:none}}
+</style>
+<script>
+(function(){
+  function pdEsc(v){return typeof e==='function'?e(v==null?'':v):String(v==null?'':v)}
+  window.projectDetailHTML=function(x){
+    var p=projectProgress(x),ms=x.milestones||[];
+    var tasks=d.tasks.filter(function(z){return z.project===x.name});
+    var openTasks=tasks.filter(function(z){return !z.done});
+    var risks=riRows().filter(function(z){return z.project===x.name});
+    var openRisks=risks.filter(function(z){return z.status!=='closed'}).sort(function(a,b){
+      var rank=function(z){return z.priority==='High'?0:z.priority==='Normal'?1:2};
+      return rank(a)-rank(b)||String(a.due||'9999').localeCompare(String(b.due||'9999'));
+    });
+    var nextMs=ms.find(function(m){return !m.done});
+    var dates=(x.startDate?pdEsc(x.startDate)+' – ':'')+pdEsc(x.due||'—');
+    var msHTML=ms.length?ms.map(function(m){
+      var late=!m.done&&m.due&&m.due<today();
+      return '<div class="pdRow'+(m.done?' isDone':'')+'"><span class="pdMark '+(m.done?'done':(m===nextMs?'next':''))+'">✓</span>'
+        +'<span class="pdName">'+pdEsc(m.name)+'</span>'
+        +(m===nextMs?'<span class="pdTag">'+t('Next','下一个')+'</span>':'')
+        +'<small class="'+(late?'pdLate':'')+'">'+pdEsc(m.due||'—')+(late?' · '+t('Overdue','逾期'):'')+'</small></div>';
+    }).join(''):'<div class="pdEmpty">'+t('No milestones yet.','暂无里程碑。')+'</div>';
+    var riskHTML=openRisks.length?openRisks.map(function(z){
+      var late=z.due&&z.due<today();
+      return '<div class="pdRow"><span class="pdTag '+(z.type==='risk'?'risk':'issue')+'">'+(z.type==='risk'?t('Risk','风险'):t('Issue','问题'))+'</span>'
+        +'<span class="pdName">'+pdEsc(z.name)+'</span>'
+        +'<small>'+pdEsc(riLevel(z.priority))+' · '+pdEsc(riStatus(z.status))
+        +(z.owner?'<br>'+pdEsc(z.owner):'')+(z.due?'<br><span class="'+(late?'pdLate':'')+'">'+pdEsc(z.due)+(late?' · '+t('Overdue','逾期'):'')+'</span>':'')
+        +'</small></div>';
+    }).join(''):'<div class="pdEmpty">'+t('No open risks or issues.','暂无未关闭的风险 / 问题。')+'</div>';
+    var taskHTML=openTasks.length?openTasks.slice(0,6).map(function(z){
+      var late=z.due&&z.due<today();
+      return '<div class="pdRow"><span class="pdMark"></span><span class="pdName">'+pdEsc(z.name)+'</span>'
+        +'<small class="'+(late?'pdLate':'')+'">'+pdEsc(z.due||'—')+(late?' · '+t('Overdue','逾期'):'')+'</small></div>';
+    }).join('')+(openTasks.length>6?'<div class="pdEmpty">+'+(openTasks.length-6)+' '+t('more open tasks','项未完成待办')+'</div>':'')
+      :'<div class="pdEmpty">'+t('No open linked tasks.','暂无未完成的关联待办。')+'</div>';
+    return '<div class="pdHead"><div><small>'+pdEsc(statusLabel(projectStatus(x)))+' · '+dates+'</small><h3>'+pdEsc(x.name)+'</h3></div>'
+      +'<div class="pdPct">'+p+'<small>%</small></div></div>'
+      +'<div class="progress"><i style="width:'+p+'%"></i></div>'
+      +'<div class="pdChips"><span>'+t('Milestones','里程碑')+' <b>'+ms.filter(function(m){return m.done}).length+'/'+ms.length+'</b></span>'
+      +'<span>'+t('Tasks','待办')+' <b>'+tasks.filter(function(z){return z.done}).length+'/'+tasks.length+'</b></span>'
+      +'<span>'+t('Open risks/issues','未关闭风险/问题')+' <b>'+openRisks.length+'</b></span></div>'
+      +(x.detail?'<p class="pdDesc">'+pdEsc(x.detail)+'</p>':'')
+      +'<div class="pdGrid"><section class="pdSec"><h4>'+t('Milestones','项目里程碑')+'</h4>'+msHTML+'</section>'
+      +'<section class="pdSec"><h4>'+t('Risks & issues','风险与问题')+'</h4>'+riskHTML+'</section></div>'
+      +'<section class="pdSec"><h4>'+t('Linked tasks','关联待办')+'</h4>'+taskHTML+'</section>';
+  };
+  window.flipProjectCard=function(ev,card){
+    if(ev.target.closest&&ev.target.closest('[data-no-flip]'))return;
+    if(card.classList.contains('flipped')&&!(ev.target.closest&&ev.target.closest('[data-flip-back]'))&&ev.type==='click')return;
+    card.classList.toggle('flipped');
+    card.setAttribute('aria-expanded',card.classList.contains('flipped'));
+  };
+  window.projectEditFull=function(i){
+    document.querySelectorAll('.projectDetailOverlay').forEach(function(el){el.remove()});
+    projectView='cards';tab=2;render();projectOpen(i);
+  };
+  window.projectDetailOpen=function(i){
+    var x=d.projects[i];if(!x)return;
+    document.querySelectorAll('.projectDetailOverlay').forEach(function(el){el.remove()});
+    var el=document.createElement('div');
+    el.className='calOverlay projectDetailOverlay';
+    el.innerHTML='<section class="calModal projectDetailModal" role="dialog" aria-modal="true">'
+      +'<header style="display:flex;justify-content:space-between;align-items:center"><small>'+t('PROJECT','项目详情')+'</small>'
+      +'<button onclick="this.closest(\'.projectDetailOverlay\').remove()" aria-label="'+t('Close','关闭')+'">×</button></header>'
+      +projectDetailHTML(x)
+      +'<div class="pdActions"><button class="primary" onclick="projectEditFull('+i+')">'+t('Edit project','编辑项目')+'</button>'
+      +'<button onclick="this.closest(\'.projectDetailOverlay\').remove()">'+t('Close','关闭')+'</button></div></section>';
+    document.body.appendChild(el);
+  };
+  /* 里程碑拖拽排序：拖手柄上下拖（鼠标/触摸），松手后按新顺序保存到草稿 */
+  window.msDragStart=function(ev,handle){
+    var row=handle.closest('.msRow');if(!row)return;
+    ev.preventDefault();
+    var rows=function(){return Array.prototype.slice.call(document.querySelectorAll('.taskModal .msRow'))};
+    var startY=ev.clientY,origIndex=rows().indexOf(row);
+    var rowH=row.offsetHeight+8; /* 含 margin */
+    var modalBody=row.closest('.taskModalBody');
+    row.classList.add('msDragging');
+    try{handle.setPointerCapture(ev.pointerId)}catch(e){}
+    function move(e2){
+      var dy=e2.clientY-startY;
+      var live=rows(),cur=live.indexOf(row);
+      var target=Math.max(0,Math.min(live.length-1,origIndex+Math.round(dy/rowH)));
+      if(target!==cur){
+        if(target>cur)live[target].after(row);else live[target].before(row);
+        live=rows();cur=live.indexOf(row);
+      }
+      row.style.transform='translateY('+(dy-(cur-origIndex)*rowH)+'px)';
+      if(modalBody){
+        var r=modalBody.getBoundingClientRect();
+        if(e2.clientY<r.top+48)modalBody.scrollTop-=10;
+        else if(e2.clientY>r.bottom-48)modalBody.scrollTop+=10;
+      }
+    }
+    function up(){
+      handle.removeEventListener('pointermove',move);
+      handle.removeEventListener('pointerup',up);
+      handle.removeEventListener('pointercancel',up);
+      row.classList.remove('msDragging');row.style.transform='';
+      var order=rows().map(function(r){return +r.dataset.ms});
+      if(order.some(function(v,idx){return v!==idx})&&typeof projectSync==='function'&&projectDraft){
+        projectSync();
+        projectDraft.milestones=order.map(function(idx){return projectDraft.milestones[idx]});
+        render();
+      }
+    }
+    handle.addEventListener('pointermove',move);
+    handle.addEventListener('pointerup',up);
+    handle.addEventListener('pointercancel',up);
+  };
+  window.msHandleKey=function(ev,handle){
+    if(ev.key!=='ArrowUp'&&ev.key!=='ArrowDown')return;
+    ev.preventDefault();
+    var row=handle.closest('.msRow');if(!row||!projectDraft)return;
+    var rows=Array.prototype.slice.call(document.querySelectorAll('.taskModal .msRow'));
+    var order=rows.map(function(r){return +r.dataset.ms});
+    var cur=rows.indexOf(row),target=cur+(ev.key==='ArrowUp'?-1:1);
+    if(target<0||target>=rows.length)return;
+    var tmp=order[cur];order[cur]=order[target];order[target]=tmp;
+    projectSync();
+    projectDraft.milestones=order.map(function(idx){return projectDraft.milestones[idx]});
+    render();
+    setTimeout(function(){
+      var hs=document.querySelectorAll('.taskModal .msHandle');
+      if(hs[target])hs[target].focus();
+    },0);
   };
 })();
 </script>
