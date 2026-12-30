@@ -3194,4 +3194,155 @@ body.navDragging{cursor:grabbing;user-select:none;-webkit-user-select:none}
   refresh();
 })();
 </script>
+<style id="roxy-567-2026">
+/* 5 日历事项小条+工资日钱包 / 6 欢迎栏名字+小日历事项 / 7 备忘录放大（2026-12-30） */
+.calcell{position:relative;overflow:hidden;min-height:94px!important;padding:4px!important}
+.calcell .calday{width:24px!important;height:24px!important;font-size:13px}
+.calcell .calBlank{height:19px!important;margin:2px 0!important}
+.calcell .calchip{display:block;width:100%;max-width:100%;text-align:left;border:0;border-radius:7px;padding:1px 6px;margin-top:2px;font-size:10.5px;line-height:1.6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.calcell .calmore{font-size:11px;color:var(--muted);background:none;border:0;padding:2px 4px;cursor:pointer}
+.payWallet{position:absolute;top:6px;right:7px;color:var(--gold2,#b9975b);display:inline-flex;pointer-events:none}
+.dashMiniGrid>span{cursor:pointer;border-radius:9px}
+.dashMiniGrid>span:hover{box-shadow:inset 0 0 0 1.5px var(--gold2,#b9975b)}
+.miniPop{position:fixed;z-index:1200;background:var(--surface,#fff);border:1px solid var(--line2,#e2d8bf);border-radius:16px;box-shadow:0 18px 44px rgba(60,50,30,.2);padding:15px 17px;width:300px;max-width:calc(100vw - 24px)}
+.miniPop h4{margin:0 0 9px;font-family:var(--serif);font-weight:500;font-size:16px}
+.miniPop .mpItem{display:block;width:100%;text-align:left;border:0;border-radius:9px;padding:7px 11px;margin-top:6px;font-size:13px;background:var(--gold-soft,#efe7d3);color:var(--ink);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.miniPop .mpEmpty{color:var(--muted);font-size:13px}
+.miniPop .mpFoot{margin-top:11px;display:flex;justify-content:space-between;align-items:center}
+.noteExpandBtn{margin-left:auto}
+.noteOverlay{position:fixed;inset:0;z-index:1300;background:rgba(38,34,26,.32);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);display:flex;align-items:center;justify-content:center;padding:4vh 4vw;opacity:0;transition:opacity .28s ease}
+.noteOverlay.on{opacity:1}
+.noteOverlay .panel.editor{width:min(920px,100%);max-height:92vh;overflow:auto;border-radius:22px;box-shadow:0 34px 80px rgba(40,32,18,.35);transform:scale(.94) translateY(14px);transition:transform .34s cubic-bezier(.22,.9,.28,1);padding:26px 30px}
+.noteOverlay.on .panel.editor{transform:none}
+.noteOverlay .noteTitle{font-size:25px;font-family:var(--serif)}
+.noteOverlay .richbody{font-size:16.5px;line-height:1.95;min-height:42vh}
+</style>
+<script>
+(function(){
+  /* ---------- 5 · 日历格显示事项文字 ---------- */
+  if(typeof calBar==='function'&&typeof calChip==='function'){
+    calBar=function(a){var b=Object.assign({},a,{hideTitle:false});b.x=Object.assign({},a.x,{allDay:true});return calChip(b)};
+  }
+  function lastWorkday(y,m){var d=new Date(y,m+1,0);while(d.getDay()===0||d.getDay()===6)d.setDate(d.getDate()-1);return d.getDate()}
+  function isPayday(ds){var p=ds.split('-').map(Number);return p[2]===lastWorkday(p[0],p[1]-1)}
+  var WALLET='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18"/><circle cx="17" cy="15" r="1.4" fill="currentColor" stroke="none"/></svg>';
+  function decorateCal(){
+    document.querySelectorAll('.calcell[data-date]').forEach(function(c){
+      if(c.querySelector('.payWallet'))return;
+      if(isPayday(c.dataset.date)){
+        var s=document.createElement('span');s.className='payWallet';s.innerHTML=WALLET;
+        s.title=t('Payday','工资日');c.appendChild(s);
+      }
+    });
+  }
+  /* ---------- 6 · 欢迎栏名字 + 小日历点选 ---------- */
+  if(typeof dashGreeting==='function'){
+    dashGreeting=function(){
+      var name=(typeof dashPrefs==='function'&&(dashPrefs().name||'').trim())||'Roxy';
+      var h=new Date().getHours();
+      if(h>=5&&h<12)return t('Good morning, '+name+'!',name+' 上午好！');
+      if(h>=12&&h<14)return t('Good midday, '+name+'!',name+' 中午好！');
+      if(h>=14&&h<18)return t('Good afternoon, '+name+'!',name+' 下午好！');
+      if(h>=18&&h<23)return t('Good evening, '+name+'!',name+' 晚上好！');
+      return t('Up late, '+name+'?',name+' 夜深了');
+    };
+  }
+  if(typeof dashSaveBanner==='function'){
+    var origSave=dashSaveBanner;
+    dashSaveBanner=function(){
+      var nameEl=document.getElementById('dashBannerName');
+      origSave();
+      if(nameEl){var p=dashPrefs();p.name=nameEl.value.trim();dashPrefsSave(p);render()}
+    };
+  }
+  function decorateDash(){
+    var row=document.querySelector('.dashEditRow');
+    if(row&&!document.getElementById('dashBannerName')){
+      var inp=document.createElement('input');inp.id='dashBannerName';
+      inp.value=(dashPrefs().name||'Roxy');inp.placeholder=t('Your name','你的名字');
+      row.insertBefore(inp,row.firstChild);
+    }
+    var grid=document.querySelector('.dashMiniGrid');
+    if(grid&&!grid.dataset.wired){
+      grid.dataset.wired='1';
+      grid.addEventListener('click',function(ev){
+        var cell=ev.target.closest('.dashMiniGrid>span');if(!cell)return;
+        var num=cell.querySelector('.dashMiniNum');if(!num)return;
+        var n=new Date(),ds=n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0')+'-'+String(+num.textContent).padStart(2,'0');
+        showMiniPop(ds,cell);
+      });
+    }
+  }
+  function closeMiniPop(){var p=document.querySelector('.miniPop');if(p)p.remove()}
+  function showMiniPop(ds,anchor){
+    closeMiniPop();
+    var items=(typeof calItems==='function'?calItems(ds):[]);
+    var dObj=new Date(ds+'T12:00:00');
+    var title=uiLanguage?(dObj.getMonth()+1)+'月'+dObj.getDate()+'日 · 星期'+'日一二三四五六'[dObj.getDay()]
+      :dObj.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
+    var pop=document.createElement('div');pop.className='miniPop';
+    var html='<h4>'+title+'</h4>';
+    if(isPayday(ds))html+='<div class="mpItem" style="display:flex;gap:8px;align-items:center"><span style="color:var(--gold2,#b9975b);display:inline-flex">'+WALLET+'</span>'+t('Payday','工资日')+'</div>';
+    if(items.length){
+      html+=items.map(function(a){
+        var time=a.task?t('Task due','待办截止'):(a.x.allDay!==false?t('All day','全天'):(a.x.start||''));
+        return '<button class="mpItem" data-mp="'+(a.task?'task':'event')+'" data-i="'+a.i+'" data-occ="'+(a.occ||ds)+'">'+(time?time+' ':'')+e(a.x.name)+'</button>';
+      }).join('');
+    }else if(!isPayday(ds)){
+      html+='<div class="mpEmpty">'+t('Nothing scheduled.','这天没有日程。')+'</div>';
+    }
+    html+='<div class="mpFoot"><button class="dashGhost" data-mp="open">'+t('Open calendar','打开日历')+'</button><button class="dashGhost" data-mp="close">'+t('Close','关闭')+'</button></div>';
+    pop.innerHTML=html;document.body.appendChild(pop);
+    var r=anchor.getBoundingClientRect();
+    pop.style.left=Math.max(12,Math.min(r.left,window.innerWidth-pop.offsetWidth-12))+'px';
+    pop.style.top=Math.min(r.bottom+8,window.innerHeight-pop.offsetHeight-12)+'px';
+    pop.addEventListener('click',function(ev){
+      var b=ev.target.closest('[data-mp]');if(!b)return;
+      var kind=b.dataset.mp;closeMiniPop();
+      if(kind==='close')return;
+      if(kind==='open'){calDate=ds;calMonth=ds.slice(0,7);go(4);return}
+      if(kind==='task'){taskIndex=+b.dataset.i;go(1);return}
+      go(4);calOpen(+b.dataset.i,b.dataset.occ);
+    });
+    setTimeout(function(){
+      document.addEventListener('click',function h(ev){
+        if(!pop.contains(ev.target)){closeMiniPop();document.removeEventListener('click',h)}
+      });
+    },0);
+  }
+  /* ---------- 7 · 备忘录放大 ---------- */
+  function decorateNotes(){
+    var ed=document.querySelector('.notegrid .panel.editor');
+    if(!ed||ed.querySelector('.noteExpandBtn')||!ed.querySelector('.noteTitle'))return;
+    var bar=ed.querySelector('.fields');if(!bar)return;
+    var b=document.createElement('button');b.type='button';b.className='noteExpandBtn';
+    b.title=t('Expand','放大');b.setAttribute('aria-label',t('Expand note','放大备忘录'));
+    b.innerHTML='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>';
+    b.addEventListener('click',function(){expandNote(ed)});
+    bar.appendChild(b);
+  }
+  function expandNote(ed){
+    var parent=ed.parentNode,next=ed.nextSibling;
+    var ov=document.createElement('div');ov.className='noteOverlay';
+    ov.appendChild(ed);document.body.appendChild(ov);
+    requestAnimationFrame(function(){ov.classList.add('on')});
+    function close(){
+      ov.classList.remove('on');
+      setTimeout(function(){parent.insertBefore(ed,next);ov.remove();decorateNotes()},300);
+      document.removeEventListener('keydown',onKey);
+    }
+    function onKey(ev){if(ev.key==='Escape')close()}
+    document.addEventListener('keydown',onKey);
+    ov.addEventListener('click',function(ev){if(ev.target===ov)close()});
+    var btn=ed.querySelector('.noteExpandBtn');
+    if(btn){btn.title=t('Collapse','收回');btn.onclick=function(ev){ev.stopPropagation();close()}}
+  }
+  function refresh567(){decorateCal();decorateDash();decorateNotes()}
+  if(typeof render==='function'){
+    var origRender567=render;
+    render=function(){origRender567();refresh567()};
+  }
+  refresh567();
+})();
+</script>
 </html>
