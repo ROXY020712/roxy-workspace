@@ -2732,6 +2732,11 @@ body.msDraggingBody{user-select:none;-webkit-user-select:none;cursor:grabbing}
 .navSwitch.on i{transform:translateX(18px)}
 .navLock{flex:none;font-size:12px;color:var(--faint);width:42px;text-align:center}
 .dashBar{height:6px;border-radius:99px;background:var(--line2);margin:12px 2px 6px;overflow:hidden}.dashBar i{display:block;height:100%;border-radius:99px;background:var(--gold)}
+
+@media(min-width:901px){
+  main>.top{opacity:0;transform:translateY(-14px);transition:opacity .35s ease,transform .35s cubic-bezier(.22,1,.36,1);pointer-events:none}
+  body.rxTopShow main>.top,main>.top:focus-within{opacity:1;transform:translateY(0);pointer-events:auto}
+}
 </style>
 <script>
 (function(){
@@ -3330,6 +3335,25 @@ body.mmLocked{overflow:hidden!important}
 .rxDlgOk:hover{background:var(--gold)!important;border-color:var(--gold)!important}
 .rxDlgMsg{font-size:15px;line-height:1.65;color:var(--ink);white-space:pre-line;word-break:break-word;max-height:52vh;overflow-y:auto}
 .rxDlg h3{white-space:pre-line;word-break:break-word;max-height:40vh;overflow-y:auto}
+
+.dashHolidayChip{display:inline-flex;align-items:center;gap:6px;margin:8px auto 2px;padding:5px 12px;border:1px solid var(--gold2);background:var(--gold-soft);border-radius:999px;font-size:12.5px;color:var(--ink2);vertical-align:middle}
+.dashHolidayChip b{font-family:var(--serif);font-size:15px;color:var(--ink)}
+
+#dashTaskInput::placeholder{color:transparent}
+.dashAddSoft{background:var(--gold-soft)!important;border:1px solid var(--gold2)!important;color:var(--ink)!important;border-radius:999px!important;padding:0 18px!important;font-weight:600;transition:background .2s,transform .15s}
+.dashAddSoft:hover{background:var(--gold)!important;color:#fff!important}
+.dashAddSoft:active{transform:scale(.96)}
+.dashToolboxCard{position:relative}
+.dashToolboxEdit{position:absolute;top:14px;right:14px;width:28px;height:28px;border-radius:50%!important;border:1px solid var(--line)!important;background:var(--surface)!important;color:var(--muted)!important;display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .2s,color .2s;cursor:pointer;z-index:2}
+.dashToolboxCard:hover .dashToolboxEdit,.dashToolboxEdit:focus-visible{opacity:1}
+.dashToolboxEdit:hover{color:var(--gold)!important}
+@media(hover:none){.dashToolboxEdit{opacity:.55}}
+.dashToolboxBtns button{min-height:0;overflow:hidden}
+.dashToolboxBtns button b{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rxDlg .rxCheckList{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px}
+.rxDlg .rxCheck{display:flex;align-items:center;gap:8px;padding:9px 12px;border:1px solid var(--line);border-radius:12px;cursor:pointer;font-size:14px;color:var(--ink2);transition:border-color .15s,background .15s}
+.rxDlg .rxCheck:has(input:checked){border-color:var(--gold);background:var(--gold-soft);color:var(--ink)}
+.rxDlg .rxCheck input{accent-color:var(--gold);width:16px;height:16px}
 </style>
 <script>
 (function(){
@@ -3698,7 +3722,128 @@ body.mmLocked{overflow:hidden!important}
     document.execCommand('insertParagraph',false,null);
     body.dispatchEvent(new Event('input',{bubbles:true}));
   },true);
-  function refresh567(){decorateCal();decorateDash();decorateNotes();decorateMM()}
+
+  /* ---------- 9 节假日倒数 + 10 今日日程只读 ---------- */
+  var HOLIDAYS=[
+    ['2027-01-01','元旦','New Year'],['2027-02-05','春节','Spring Festival'],['2027-04-03','清明节','Qingming'],
+    ['2027-05-01','劳动节','Labour Day'],['2027-06-09','端午节','Dragon Boat'],['2027-09-15','中秋节','Mid-Autumn'],
+    ['2027-10-01','国庆节','National Day'],['2027-12-25','圣诞节','Christmas'],
+    ['2028-01-01','元旦','New Year'],['2028-01-26','春节','Spring Festival'],['2028-04-04','清明节','Qingming'],
+    ['2028-05-01','劳动节','Labour Day'],['2028-05-28','端午节','Dragon Boat'],['2028-10-01','国庆节','National Day'],
+    ['2028-10-03','中秋节','Mid-Autumn'],['2028-12-25','圣诞节','Christmas']
+  ];
+  function decorateDash910(){
+    var box=document.querySelector('.dashCountdownBox');
+    if(box&&!box.querySelector('.dashHolidayChip')){
+      var now=new Date();now.setHours(0,0,0,0);
+      var next=null;
+      for(var i=0;i<HOLIDAYS.length;i++){
+        var d=new Date(HOLIDAYS[i][0]+'T00:00:00');
+        if(d>=now){next={date:d,zh:HOLIDAYS[i][1],en:HOLIDAYS[i][2]};break}
+      }
+      if(next){
+        var days=Math.round((next.date-now)/86400000);
+        var chip=document.createElement('span');chip.className='dashHolidayChip';
+        chip.innerHTML=days===0
+          ? t('Today is ','今天是 ')+'<b>'+t(next.en,next.zh)+'</b>'
+          : t('','距离')+t(next.en,next.zh)+t(' in ','还有 ')+'<b>'+days+'</b>'+t(' days',' 天');
+        var small=box.querySelector(':scope > small');
+        if(small)small.remove();
+        box.appendChild(chip);
+      }
+    }
+    var subs=document.querySelectorAll('.dashSub');
+    subs.forEach(function(s){
+      if(s.textContent.indexOf('今晚活动')>-1||s.textContent.indexOf('Tonight')>-1){
+        s.textContent=t("Today's schedule",'今日日程');
+        var card=s.closest('.dashCard');
+        if(card){
+          var h=card.querySelector('h2,h3,.dashCardHead');
+          card.querySelectorAll('.dashAddRow,.dashSchedRow').forEach(function(n){n.remove()});
+          card.querySelectorAll('.dashList .dashX').forEach(function(n){n.remove()});
+          var empty=card.querySelector('.dashEmpty');
+          if(empty)empty.textContent=t('No schedule today.','今日暂无日程');
+        }
+      }
+    });
+    document.querySelectorAll('.dashCard').forEach(function(card){
+      var head=card.querySelector(':scope > *');
+      if(head&&head.textContent.indexOf('今晚活动')>-1)head.innerHTML=head.innerHTML.replace('今晚活动','今日日程').replace('Tonight','Schedule');
+    });
+  }
+
+  /* ---------- 总览标题/工具箱自定义/待办添加键 ---------- */
+  var DASH_SECTIONS=[[1,'我的待办','My Tasks','✓'],[2,'项目管理','Projects','▦'],[3,'供应链工具箱','Supply-chain toolbox','⚙'],[4,'工作日历','Calendar','▤'],[5,'工作日志','Journal','✎'],[6,'职场英语','English hub','文'],[9,'随手便签','Notes','✦'],[10,'思维导图','Mind Map','⑂'],[7,'快捷入口','Quick access','⚡'],[8,'设置','Settings','⚙']];
+  function dashToolboxSel(){
+    var sel=(typeof d!=='undefined'&&Array.isArray(d.dashToolbox))?d.dashToolbox.filter(function(i){return DASH_SECTIONS.some(function(s){return s[0]===i})}):[3,6,7];
+    return sel.length?sel:[3,6,7];
+  }
+  function decorateDashTitles(){
+    document.querySelectorAll('.dashCard').forEach(function(card){
+      var head=card.firstElementChild;if(!head)return;
+      if(head.textContent.indexOf('日历时钟')>-1||head.textContent.indexOf('Off-work countdown')>-1){
+        head.childNodes.forEach(function(n){if(n.nodeType===3&&/日历时钟|Calendar/.test(n.textContent))n.textContent='Calendar'});
+        head.querySelectorAll('*').forEach(function(el){if(el.children.length===0&&/日历时钟|下班倒计时|今日日程|Off-work|Tonight|Schedule/.test(el.textContent)&&el.textContent.indexOf('月')<0)el.textContent='Calendar'});
+      }
+      if(head.textContent.indexOf('置顶的快捷入口')>-1)head.innerHTML=head.innerHTML.replace('置顶的快捷入口','快捷入口');
+      if(head.textContent.indexOf('Pinned shortcuts')>-1)head.innerHTML=head.innerHTML.replace('Pinned shortcuts','Quick access');
+    });
+    var inp=document.getElementById('dashTaskInput');
+    if(inp){inp.removeAttribute('placeholder');
+      var btn=inp.parentElement&&inp.parentElement.querySelector('button.primary');
+      if(btn&&!btn.classList.contains('dashAddSoft')){btn.classList.add('dashAddSoft');btn.textContent='＋ '+t('Add','添加')}
+    }
+    var card=document.querySelector('.dashToolboxCard');
+    if(card){
+      var wrap=card.querySelector('.dashToolboxBtns');
+      if(wrap&&!wrap.dataset.rxBuilt){
+        wrap.dataset.rxBuilt='1';
+        wrap.innerHTML=dashToolboxSel().map(function(i){
+          var s=DASH_SECTIONS.find(function(x){return x[0]===i});
+          return '<button onclick="go('+i+')"><span>'+s[3]+'</span><b>'+t(s[2],s[1])+'</b><i>›</i></button>';
+        }).join('');
+      }
+      if(!card.querySelector('.dashToolboxEdit')){
+        var eb=document.createElement('button');eb.type='button';eb.className='dashToolboxEdit';
+        eb.innerHTML='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>';
+        eb.dataset.rxTip=t('Edit toolbox','编辑工具箱');eb.setAttribute('aria-label',t('Edit toolbox','编辑工具箱'));
+        eb.addEventListener('click',function(ev){ev.stopPropagation();dashToolboxEdit()});
+        card.appendChild(eb);
+      }
+    }
+  }
+  function dashToolboxEdit(){
+    var sel=dashToolboxSel();
+    var ov=document.createElement('div');ov.className='rxDlgOv';
+    ov.innerHTML='<div class="rxDlg" role="dialog" aria-modal="true" style="width:min(440px,100%)"><h3>'+t('Toolbox sections','工具箱板块')+'</h3><div class="rxCheckList">'
+      +DASH_SECTIONS.map(function(s){return '<label class="rxCheck"><input type="checkbox" value="'+s[0]+'"'+(sel.indexOf(s[0])>-1?' checked':'')+'>'+t(s[2],s[1])+'</label>'}).join('')
+      +'</div><div class="rxDlgBtns"><button type="button" class="rxDlgCancel">'+t('Cancel','取消')+'</button><button type="button" class="rxDlgOk">'+t('OK','确定')+'</button></div></div>';
+    document.body.appendChild(ov);
+    requestAnimationFrame(function(){ov.classList.add('on')});
+    function done(saveIt){
+      if(saveIt){
+        var picked=[].slice.call(ov.querySelectorAll('input:checked')).map(function(c){return +c.value});
+        if(picked.length){d.dashToolbox=picked;save();render()}
+      }
+      ov.classList.remove('on');setTimeout(function(){ov.remove()},220);
+    }
+    ov.querySelector('.rxDlgOk').addEventListener('click',function(){done(true)});
+    ov.querySelector('.rxDlgCancel').addEventListener('click',function(){done(false)});
+    ov.addEventListener('click',function(ev){if(ev.target===ov)done(false)});
+    ov.addEventListener('keydown',function(ev){if(ev.key==='Escape')done(false);if(ev.key==='Enter')done(true)});
+  }
+
+  /* 顶栏整排隐藏，鼠标移到顶部下滑展示（仅桌面） */
+  if(!window.__rxTopHover){
+    window.__rxTopHover=true;
+    var rxTopTimer=null;
+    document.addEventListener('mousemove',function(ev){
+      if(window.innerWidth<=900)return;
+      if(ev.clientY<64){clearTimeout(rxTopTimer);document.body.classList.add('rxTopShow')}
+      else if(ev.clientY>110){clearTimeout(rxTopTimer);rxTopTimer=setTimeout(function(){document.body.classList.remove('rxTopShow')},250)}
+    },{passive:true});
+  }
+  function refresh567(){decorateCal();decorateDash();decorateNotes();decorateMM();decorateDash910();decorateDashTitles()}
   if(typeof render==='function'){
     var origRender567=render;
     render=function(){origRender567();refresh567()};
