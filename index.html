@@ -3237,12 +3237,12 @@ body.navDragging{cursor:grabbing;user-select:none;-webkit-user-select:none}
 
 .noteOverlay .panel.editor{position:relative;flex:none;overflow:visible;display:flex;flex-direction:column}
 .noteOverlay .panel.editor .richbody{flex:1 1 auto;min-height:0;overflow-y:auto}
-.noteHandle{position:absolute;z-index:5;opacity:0;transition:opacity .25s ease .55s}
-.noteOverlay .panel.editor:hover .noteHandle{opacity:1}
+.noteHandle{position:absolute;z-index:5;opacity:0;transition:opacity .2s ease}
+.noteHandle:hover{opacity:1}
 .noteHandle::after{content:'';position:absolute;background:var(--gold2,#b9975b);border-radius:99px}
-.nh-e{right:-5px;top:24px;bottom:24px;width:10px;cursor:ew-resize}.nh-e::after{right:4px;top:50%;width:3px;height:44px;transform:translateY(-50%)}
-.nh-w{left:-5px;top:24px;bottom:24px;width:10px;cursor:ew-resize}.nh-w::after{left:4px;top:50%;width:3px;height:44px;transform:translateY(-50%)}
-.nh-s{bottom:-5px;left:24px;right:24px;height:10px;cursor:ns-resize}.nh-s::after{bottom:4px;left:50%;height:3px;width:44px;transform:translateX(-50%)}
+.nh-e{right:-9px;top:24px;bottom:24px;width:18px;cursor:ew-resize}.nh-e::after{right:7px;top:50%;width:3px;height:44px;transform:translateY(-50%)}
+.nh-w{left:-9px;top:24px;bottom:24px;width:18px;cursor:ew-resize}.nh-w::after{left:7px;top:50%;width:3px;height:44px;transform:translateY(-50%)}
+.nh-s{bottom:-9px;left:24px;right:24px;height:18px;cursor:ns-resize}.nh-s::after{bottom:7px;left:50%;height:3px;width:44px;transform:translateX(-50%)}
 .nh-se{right:-7px;bottom:-7px;width:20px;height:20px;cursor:nwse-resize}.nh-se::after{right:5px;bottom:5px;width:11px;height:11px;border-radius:3px}
 .nh-sw{left:-7px;bottom:-7px;width:20px;height:20px;cursor:nesw-resize}.nh-sw::after{left:5px;bottom:5px;width:11px;height:11px;border-radius:3px}
 body.noteResizing{user-select:none}
