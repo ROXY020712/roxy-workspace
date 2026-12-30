@@ -2854,6 +2854,13 @@ body.rxNotesCollapsed .notegrid .rxListToggle svg,body.rxMmCollapsed .mmBody .rx
   .dashQuickEdit.rxNear{opacity:1!important;pointer-events:auto;transform:scale(1)}
 }
 .dashPinnedCard .dashToolEdit{display:none!important}
+
+.rxLockBtn{display:flex;align-items:center;gap:12px;width:100%;padding:11px 14px;border:1px solid transparent;border-radius:12px;background:transparent;color:inherit;font-size:14px;cursor:pointer;opacity:.85;margin-top:auto}
+.rxLockBtn:hover{opacity:1;background:rgba(38,36,32,.06)}
+.rxLockBtn .navIcon{display:flex;flex:none}
+body:not(.sb-pinned) .rxLockBtn{justify-content:center;padding:11px 0}
+body:not(.sb-pinned) .rxLockBtn .navLabel{display:none}
+@media(max-width:900px){.rxLockBtn{display:none}}
 </style>
 <script>
 (function(){
@@ -4219,13 +4226,13 @@ body.mmLocked{overflow:hidden!important}
     }
   }
   function decorateLock(){
-    var nav=document.getElementById('nav');
-    if(!nav||nav.querySelector('.rxLockBtn'))return;
-    var b=document.createElement('button');b.className='rxLockBtn';b.title='锁屏';
-    b.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span class="navLabel">锁屏</span>';
+    var pin=document.getElementById('sbPin');
+    var aside=document.querySelector('aside');
+    if(!aside||aside.querySelector('.rxLockBtn'))return;
+    var b=document.createElement('button');b.type='button';b.className='rxLockBtn';b.title='锁屏';b.dataset.tip='锁屏';
+    b.innerHTML='<span class="navIcon"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><span class="navLabel">锁屏</span>';
     b.onclick=function(){rxLock()};
-    var pin=nav.lastElementChild;
-    if(pin)nav.insertBefore(b,pin);else nav.appendChild(b);
+    if(pin&&pin.parentElement===aside)aside.insertBefore(b,pin);else aside.appendChild(b);
   }
 
   /* 总览快捷入口自定义（同工具箱铅笔） */
