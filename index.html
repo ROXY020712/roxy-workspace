@@ -2830,6 +2830,30 @@ body.rxNotesCollapsed .notegrid .rxListToggle svg,body.rxMmCollapsed .mmBody .rx
 .rxLockBtn{position:absolute;top:14px;right:16px;z-index:5;width:34px;height:34px;border-radius:50%;border:1px solid var(--line2);background:var(--surface);color:var(--muted);display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:.75}
 .rxLockBtn:hover{opacity:1;color:var(--ink)}
 @media(max-width:900px){#rxSplash .para{display:none}#rxSplash .topbar .pill:nth-child(n+3){display:none}#rxSplash .logo{display:none}}
+
+.rxLockBtn{position:static;width:100%;height:auto;border-radius:12px;border:0;background:transparent;color:inherit;display:flex;align-items:center;gap:12px;padding:11px 14px;cursor:pointer;font-size:14px;opacity:.85}
+.rxLockBtn:hover{opacity:1;background:rgba(38,36,32,.06)}
+
+@media(min-width:901px){
+  .rxGlass{width:min(520px,90vw);border-radius:28px;padding:38px 44px 34px}
+  .rxGlass h3{font-size:22px}
+  .rxKeys{display:none}
+  .rxDots{gap:12px;margin:30px 0 4px}
+  .rxDots i{width:52px;height:64px;border-radius:14px;border:1px solid rgba(255,255,255,.5);background:rgba(255,255,255,.10);display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:600;color:#fff;transition:border-color .2s,background .2s,transform .2s}
+  .rxDots i.full{background:rgba(255,255,255,.22);border-color:rgba(255,255,255,.9);transform:none}
+  .rxDots i.next{border-color:#e8dcc0;box-shadow:0 0 0 3px rgba(232,220,192,.25)}
+  .rxPinHint{margin-top:20px;font-size:12.5px;color:rgba(255,255,255,.72);letter-spacing:.14em}
+}
+@media(max-width:900px){.rxPinHint{display:none}}
+
+.dashPinnedCard{position:relative}
+.dashQuickEdit{position:absolute;top:14px;right:14px;width:28px;height:28px;border-radius:50%!important;border:1px solid var(--gold2)!important;background:var(--gold-soft)!important;color:var(--ink2)!important;display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:3;padding:0;min-width:28px}
+.dashQuickEdit svg{flex:none;width:15px;height:15px;display:block}
+@media(hover:hover) and (min-width:901px){
+  .dashQuickEdit{opacity:0!important;pointer-events:none;transition:opacity .25s ease,transform .25s ease;transform:scale(.85)}
+  .dashQuickEdit.rxNear{opacity:1!important;pointer-events:auto;transform:scale(1)}
+}
+.dashPinnedCard .dashToolEdit{display:none!important}
 </style>
 <script>
 (function(){
@@ -4096,7 +4120,7 @@ body.mmLocked{overflow:hidden!important}
   if(!window.__rxPencilNear){
     window.__rxPencilNear=true;
     document.addEventListener('mousemove',function(ev){
-      document.querySelectorAll('.dashToolboxEdit,.dashToolEdit').forEach(function(btn){
+      document.querySelectorAll('.dashToolboxEdit,.dashToolEdit,.dashQuickEdit').forEach(function(btn){
         var r=btn.getBoundingClientRect();
         var dx=ev.clientX-(r.left+r.width/2),dy=ev.clientY-(r.top+r.height/2);
         btn.classList.toggle('rxNear',Math.hypot(dx,dy)<120);
@@ -4121,7 +4145,7 @@ body.mmLocked{overflow:hidden!important}
       +'<div class="enter"><i></i>点击进入</div>'
       +'<div id="rxPin"><div class="rxGlass"><h3 id="rxPinTitle">输入密码</h3><p id="rxPinSub">输入 6 位数字密码</p>'
       +'<div class="rxDots" id="rxDots"><i></i><i></i><i></i><i></i><i></i><i></i></div>'
-      +'<div class="rxKeys" id="rxKeys"></div></div></div>';
+      +'<div class="rxKeys" id="rxKeys"></div><div class="rxPinHint">用键盘输入数字 · ⌫ 删除 · Esc 返回</div></div></div>';
     document.body.appendChild(el);
     var tx=0,ty=0,cx=0,cy=0,alive=true;
     function mm(e){tx=e.clientX/innerWidth-.5;ty=e.clientY/innerHeight-.5}
@@ -4144,7 +4168,7 @@ body.mmLocked{overflow:hidden!important}
       sub.textContent=m==='set'?'首次打开，请设置 6 位数字密码':m==='confirm'?'请再输一次确认':'输入 6 位数字密码';
       draw();
     }
-    function draw(){[...dots.children].forEach(function(d,i){d.className=i<pin.length?'full':''})}
+    function draw(){[...dots.children].forEach(function(d,i){d.className=i<pin.length?'full':i===pin.length?'next':'';d.textContent=innerWidth>900&&i<pin.length?'•':''})}
     function wrong(msg){dots.classList.remove('shake');void dots.offsetWidth;dots.classList.add('shake');sub.textContent=msg;pin='';setTimeout(draw,60)}
     function done(){
       sessionStorage.setItem('rx-entered','1');
@@ -4195,16 +4219,64 @@ body.mmLocked{overflow:hidden!important}
     }
   }
   function decorateLock(){
-    var banner=document.querySelector('.dashBanner');
-    if(banner&&!banner.querySelector('.rxLockBtn')){
-      banner.style.position='relative';
-      var b=document.createElement('button');b.className='rxLockBtn';b.title='锁屏';
-      b.innerHTML='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
-      b.onclick=function(){rxLock()};
-      banner.appendChild(b);
+    var nav=document.getElementById('nav');
+    if(!nav||nav.querySelector('.rxLockBtn'))return;
+    var b=document.createElement('button');b.className='rxLockBtn';b.title='锁屏';
+    b.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span class="navLabel">锁屏</span>';
+    b.onclick=function(){rxLock()};
+    var pin=nav.lastElementChild;
+    if(pin)nav.insertBefore(b,pin);else nav.appendChild(b);
+  }
+
+  /* 总览快捷入口自定义（同工具箱铅笔） */
+  function dashQuickSel(){
+    if(Array.isArray(d.dashQuick))return d.dashQuick.filter(function(nm){return d.links.some(function(x){return x.name===nm})});
+    return d.links.filter(function(x){return x.favorite}).map(function(x){return x.name}).slice(0,4);
+  }
+  function decorateQuick(){
+    var card=document.querySelector('.dashPinnedCard');if(!card)return;
+    var wrap=card.querySelector('.dashTools');
+    if(wrap&&!wrap.dataset.rxBuilt){
+      wrap.dataset.rxBuilt='1';
+      var sel=dashQuickSel();
+      var items=sel.map(function(nm){var i=d.links.findIndex(function(x){return x.name===nm});return{x:d.links[i],i:i}}).filter(function(a){return a.i>-1});
+      if(items.length){
+        wrap.innerHTML=items.map(function(a){
+          var href=/^https?:\/\//i.test(a.x.url||'')?'href="'+e(a.x.url)+'" target="_blank" rel="noopener"':'href="#" onclick="return false"';
+          return '<div class="dashTool">'
+            +'<a '+href+'><span class="dashToolIcon">'+qaDashIcon(a.x)+'</span><b>'+e(a.x.name)+'</b></a></div>';
+        }).join('');
+      }
+    }
+    if(!card.querySelector('.dashQuickEdit')){
+      var eb=document.createElement('button');eb.type='button';eb.className='dashQuickEdit';
+      eb.innerHTML='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>';
+      eb.dataset.rxTip=t('Edit quick access','编辑快捷入口');eb.setAttribute('aria-label',t('Edit quick access','编辑快捷入口'));
+      eb.addEventListener('click',function(ev){ev.stopPropagation();dashQuickEdit()});
+      card.appendChild(eb);
     }
   }
-  function refresh567(){decorateLock();decorateCal();decorateDash();decorateNotes();decorateMM();decorateDash910();decorateDashTitles();decorateListToggles()}
+  function dashQuickEdit(){
+    var sel=dashQuickSel();
+    var ov=document.createElement('div');ov.className='rxDlgOv';
+    ov.innerHTML='<div class="rxDlg" role="dialog" aria-modal="true" style="width:min(440px,100%)"><h3>'+t('Quick access','快捷入口')+'</h3><div class="rxCheckList">'
+      +d.links.map(function(x){return '<label class="rxCheck"><input type="checkbox" value="'+e(x.name)+'"'+(sel.indexOf(x.name)>-1?' checked':'')+'>'+e(x.name)+'</label>'}).join('')
+      +'</div><div class="rxDlgBtns"><button type="button" class="rxDlgCancel">'+t('Cancel','取消')+'</button><button type="button" class="rxDlgOk">'+t('OK','确定')+'</button></div></div>';
+    document.body.appendChild(ov);
+    requestAnimationFrame(function(){ov.classList.add('on')});
+    function done(saveIt){
+      if(saveIt){
+        var picked=[].slice.call(ov.querySelectorAll('input:checked')).map(function(c){return c.value});
+        if(picked.length){d.dashQuick=picked;save();render()}
+      }
+      ov.classList.remove('on');setTimeout(function(){ov.remove()},220);
+    }
+    ov.querySelector('.rxDlgOk').addEventListener('click',function(){done(true)});
+    ov.querySelector('.rxDlgCancel').addEventListener('click',function(){done(false)});
+    ov.addEventListener('click',function(ev){if(ev.target===ov)done(false)});
+    ov.addEventListener('keydown',function(ev){if(ev.key==='Escape')done(false);if(ev.key==='Enter')done(true)});
+  }
+  function refresh567(){decorateLock();decorateQuick();decorateCal();decorateDash();decorateNotes();decorateMM();decorateDash910();decorateDashTitles();decorateListToggles()}
   if(typeof render==='function'){
     var origRender567=render;
     render=function(){origRender567();refresh567()};
