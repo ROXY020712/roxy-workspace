@@ -4283,12 +4283,221 @@ body.mmLocked{overflow:hidden!important}
     ov.addEventListener('click',function(ev){if(ev.target===ov)done(false)});
     ov.addEventListener('keydown',function(ev){if(ev.key==='Escape')done(false);if(ev.key==='Enter')done(true)});
   }
-  function refresh567(){decorateLock();decorateQuick();decorateCal();decorateDash();decorateNotes();decorateMM();decorateDash910();decorateDashTitles();decorateListToggles()}
+  function refresh567(){decorateLock();decorateQuick();if(window.rxVaultDraw)rxVaultDraw();decorateCal();decorateDash();decorateNotes();decorateMM();decorateDash910();decorateDashTitles();decorateListToggles()}
   if(typeof render==='function'){
     var origRender567=render;
     render=function(){origRender567();refresh567()};
   }
   refresh567();
+})();
+</script>
+<style>
+.vaultBar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:18px 0}
+.vaultSearch{flex:1;min-width:180px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 16px;font-size:14px;color:var(--ink)}
+.vaultPill{border:1px solid var(--line2);background:var(--surface);border-radius:999px;padding:9px 16px;font-size:13px;cursor:pointer;color:var(--ink)}
+.vaultPill.on{background:#262420;color:#f3efe6;border-color:#262420}
+.vaultPill .x{margin-left:7px;color:#b7b0a0}.vaultPill .x:hover{color:#c0392b}
+.vaultPill.add{border-style:dashed;color:#8a7a52}
+.vaultDrop{border:1.5px dashed #c9bfa4;background:#f7f3e9;border-radius:20px;padding:28px;text-align:center;color:#8a7a52;margin-bottom:20px;cursor:pointer}
+.vaultDrop.over{background:#f1e8d2;border-color:#a8894f}
+.vaultDrop b{font-size:16px;color:#6d5f3a}.vaultDrop p{font-size:12.5px;margin-top:6px}
+.vaultGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.vaultCard{background:var(--surface);border-radius:20px;padding:20px;box-shadow:0 8px 28px rgba(38,36,32,.06);position:relative;transition:transform .25s}
+.vaultCard:hover{transform:translateY(-2px)}
+.vaultIc{width:48px;height:48px;border-radius:14px;background:#f3ecdc;color:#a8894f;display:flex;align-items:center;justify-content:center;font-family:Georgia,serif;font-size:13px;font-weight:700}
+.vaultCard h3{font-size:15px;margin:14px 0 6px;font-weight:600;word-break:break-all}
+.vaultMeta{font-size:12px;color:#9a9587;line-height:1.8}
+.vaultTag{display:inline-block;background:#f3ecdc;color:#8a7a52;border-radius:999px;padding:2px 10px;font-size:11px;margin-right:6px}
+.vaultPin{position:absolute;top:14px;right:14px;background:none;border:0;font-size:17px;color:#d8d2c2;cursor:pointer}
+.vaultPin.on{color:#c3a35f}
+.vaultActs{display:flex;gap:8px;margin-top:16px}
+.vaultActs button{flex:1;border:1px solid var(--line);background:#faf8f2;border-radius:10px;padding:8px 0;font-size:12.5px;cursor:pointer;color:#4a463c}
+.vaultActs button.pri{background:#262420;color:#f3efe6;border-color:#262420}
+.vaultUsage{margin-top:20px;background:var(--surface);border-radius:16px;padding:16px 20px;font-size:12.5px;color:#8a8578;display:flex;align-items:center;gap:16px}
+.vaultMeter{flex:1;height:6px;background:#eee9db;border-radius:99px;overflow:hidden}.vaultMeter i{display:block;height:100%;background:#c3a35f}
+.vaultEmpty{color:#9a9587;font-size:14px;padding:24px 4px}
+@media(max-width:900px){.vaultGrid{grid-template-columns:1fr 1fr}}
+@media(max-width:560px){.vaultGrid{grid-template-columns:1fr}}
+</style>
+<script>
+(function(){
+  if(window.__rxVault)return;window.__rxVault=true;
+  try{names[11]=['File Vault','文件保险柜']}catch(e){}
+  try{ICONS[11]='<rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="12" cy="12" r="3.2"/><path d="M12 8.8V7M12 17v-1.8M8.8 12H7M17 12h-1.8"/>'}catch(e){}
+  var _navOrder=window.navOrder;
+  if(_navOrder){window.navOrder=function(){var a=_navOrder();if(a.indexOf(11)<0){var i=a.indexOf(8);a.splice(i<0?a.length:i,0,11)}return a}}
+  var curCat='全部',query='',remote=null,loading=false;
+  function meta(){if(!d.vault)d.vault={cats:['模板','报表','其他'],files:{}};if(!d.vault.cats)d.vault.cats=['模板','报表','其他'];if(!d.vault.files)d.vault.files={};return d.vault}
+  function cfgOk(){return typeof cfg!=='undefined'&&cfg&&cfg.token&&cfg.owner&&cfg.repo}
+  function apiRaw(method,path,body,raw){
+    return fetch('https://api.github.com/repos/'+encodeURIComponent(cfg.owner)+'/'+encodeURIComponent(cfg.repo)+path,{
+      method:method,cache:'no-store',
+      headers:{'Accept':raw?'application/vnd.github.raw+json':'application/vnd.github+json','Authorization':'Bearer '+cfg.token,'X-GitHub-Api-Version':'2022-11-28'},
+      body:body?JSON.stringify(body):undefined});
+  }
+  function fmtSize(n){if(n<1024)return n+' B';if(n<1048576)return Math.round(n/1024)+' KB';if(n<1073741824)return (n/1048576).toFixed(1)+' MB';return (n/1073741824).toFixed(2)+' GB'}
+  function fmtDate(s){if(!s)return'';var dte=new Date(s),now=new Date();
+    if(dte.toDateString()===now.toDateString())return '今天 '+String(dte.getHours()).padStart(2,'0')+':'+String(dte.getMinutes()).padStart(2,'0');
+    return (dte.getMonth()+1)+'月'+dte.getDate()+'日'}
+  async function loadRemote(){
+    if(!cfgOk()||loading)return;loading=true;
+    try{
+      var r=await apiRaw('GET','/contents/files?_ts='+Date.now());
+      if(r.status===404)remote=[];
+      else if(r.ok){var j=await r.json();remote=Array.isArray(j)?j.filter(function(x){return x.type==='file'}):[]}
+      else remote=[];
+    }catch(e){remote=[]}
+    loading=false;draw();
+  }
+  function files(){
+    var m=meta();
+    return (remote||[]).map(function(f){
+      var mm=m.files[f.name]||{};
+      return{name:f.name,size:f.size,sha:f.sha,cat:mm.cat||'未分类',pin:!!mm.pin,updated:mm.updated||''};
+    }).sort(function(a,b){return (b.pin-a.pin)||String(b.updated).localeCompare(String(a.updated))||a.name.localeCompare(b.name)});
+  }
+  function draw(){
+    var host=document.getElementById('vaultHost');if(!host)return;
+    var m=meta(),all=files();
+    var list=all.filter(function(f){return (curCat==='全部'||f.cat===curCat)&&(!query||f.name.toLowerCase().indexOf(query)>-1)});
+    var used=all.reduce(function(s,f){return s+f.size},0);
+    host.innerHTML=
+      '<div class="vaultBar"><input class="vaultSearch" id="vaultSearch" placeholder="搜索文件名…" value="'+e(query)+'">'
+      +['全部'].concat(m.cats).map(function(c){
+          return '<button class="vaultPill'+(c===curCat?' on':'')+'" data-cat="'+e(c)+'">'+e(c)
+            +(c!=='全部'?'<span class="x" data-delcat="'+e(c)+'" title="删除分类">✕</span>':'')+'</button>';
+        }).join('')
+      +'<button class="vaultPill add" id="vaultAddCat">＋ 分类</button></div>'
+      +'<div class="vaultDrop" id="vaultDrop"><b>把文件拖到这里上传</b><p>或点击选择 · Excel / PPT / PDF / 图片 · 单个建议 10MB 以内</p></div>'
+      +(cfgOk()?'':'<p class="vaultEmpty">还没有连接云端同步，连接后才能上传和下载文件。</p>')
+      +(list.length?'<div class="vaultGrid">'+list.map(function(f){
+          var ext=(f.name.split('.').pop()||'').toUpperCase().slice(0,4);
+          return '<div class="vaultCard"><button class="vaultPin'+(f.pin?' on':'')+'" data-pin="'+e(f.name)+'" title="置顶">★</button>'
+            +'<div class="vaultIc">'+e(ext)+'</div><h3>'+e(f.name)+'</h3>'
+            +'<div class="vaultMeta"><span class="vaultTag">'+e(f.cat)+'</span>'+fmtSize(f.size)+(f.updated?' · 更新于 '+fmtDate(f.updated):'')+'</div>'
+            +'<div class="vaultActs"><button class="pri" data-dl="'+e(f.name)+'">下载</button>'
+            +'<button data-replace="'+e(f.name)+'">替换新版</button>'
+            +'<button data-hist="'+e(f.name)+'">历史</button>'
+            +'<button data-del="'+e(f.name)+'">删除</button></div></div>';
+        }).join('')+'</div>'
+        :'<p class="vaultEmpty">'+(remote===null?'正在读取云端文件…':'这里还没有文件，把常用表格拖进来吧。')+'</p>')
+      +'<div class="vaultUsage"><span>已用 '+fmtSize(used)+' / 10 GB</span><div class="vaultMeter"><i style="width:'+Math.max(used/10737418240*100,used?0.4:0)+'%"></i></div><span>'+all.length+' 个文件</span></div>'
+      +'<input type="file" id="vaultFile" multiple style="display:none"><input type="file" id="vaultReplaceFile" style="display:none">';
+    bind(host);
+  }
+  function bind(host){
+    var s=host.querySelector('#vaultSearch');
+    s.addEventListener('input',function(){query=s.value.trim().toLowerCase();
+      var pos=s.selectionStart;draw();var s2=document.getElementById('vaultSearch');s2.focus();s2.setSelectionRange(pos,pos)});
+    host.querySelectorAll('[data-cat]').forEach(function(b){b.onclick=function(ev){
+      if(ev.target.dataset.delcat)return;curCat=b.dataset.cat;draw()}});
+    host.querySelectorAll('[data-delcat]').forEach(function(x){x.onclick=async function(ev){
+      ev.stopPropagation();var c=x.dataset.delcat;
+      if(!await rxConfirm('删除分类「'+c+'」？\n文件不会被删，会回到未分类。'))return;
+      var m=meta();m.cats=m.cats.filter(function(v){return v!==c});
+      Object.values(m.files).forEach(function(f){if(f.cat===c)f.cat='未分类'});
+      if(curCat===c)curCat='全部';save();draw()}});
+    host.querySelector('#vaultAddCat').onclick=async function(){
+      var n=await rxPrompt('新分类名称');if(!n)return;n=n.trim();if(!n)return;
+      var m=meta();if(m.cats.indexOf(n)<0)m.cats.push(n);save();draw()};
+    var drop=host.querySelector('#vaultDrop'),fi=host.querySelector('#vaultFile');
+    drop.onclick=function(){fi.click()};
+    fi.onchange=function(){uploadFiles([].slice.call(fi.files));fi.value=''};
+    ['dragenter','dragover'].forEach(function(ev){drop.addEventListener(ev,function(e2){e2.preventDefault();drop.classList.add('over')})});
+    ['dragleave','drop'].forEach(function(ev){drop.addEventListener(ev,function(e2){e2.preventDefault();drop.classList.remove('over')})});
+    drop.addEventListener('drop',function(e2){uploadFiles([].slice.call(e2.dataTransfer.files))});
+    host.querySelectorAll('[data-pin]').forEach(function(b){b.onclick=function(){
+      var m=meta(),f=m.files[b.dataset.pin]||(m.files[b.dataset.pin]={});f.pin=!f.pin;save();draw()}});
+    host.querySelectorAll('[data-dl]').forEach(function(b){b.onclick=function(){download(b.dataset.dl)}});
+    host.querySelectorAll('[data-del]').forEach(function(b){b.onclick=function(){delFile(b.dataset.del)}});
+    host.querySelectorAll('[data-hist]').forEach(function(b){b.onclick=function(){history(b.dataset.hist)}});
+    var rf=host.querySelector('#vaultReplaceFile'),replaceName=null;
+    host.querySelectorAll('[data-replace]').forEach(function(b){b.onclick=function(){replaceName=b.dataset.replace;rf.click()}});
+    rf.onchange=function(){if(rf.files[0])uploadFiles([rf.files[0]],replaceName);rf.value=''};
+  }
+  function b64(buf){
+    var bytes=new Uint8Array(buf),bin='';
+    for(var i=0;i<bytes.length;i+=0x8000)bin+=String.fromCharCode.apply(null,bytes.subarray(i,i+0x8000));
+    return btoa(bin);
+  }
+  async function uploadFiles(list,forceName){
+    if(!cfgOk()){rxAlert('还没有连接云端同步，先连接再上传。');return}
+    if(!list.length)return;
+    var cat=curCat==='全部'?'未分类':curCat;
+    for(var k=0;k<list.length;k++){
+      var file=list[k],name=forceName||file.name;
+      if(file.size>25*1048576&&!await rxConfirm('「'+name+'」有 '+fmtSize(file.size)+'，比较大，上传可能要等一会儿。继续吗？'))continue;
+      var exist=(remote||[]).find(function(f){return f.name===name});
+      try{
+        var buf=await file.arrayBuffer();
+        var body={message:'vault: upload '+name,content:b64(buf)};
+        if(exist)body.sha=exist.sha;
+        var r=await apiRaw('PUT','/contents/files/'+encodeURIComponent(name),body);
+        if(!r.ok)throw new Error('HTTP '+r.status);
+        var m=meta(),mm=m.files[name]||(m.files[name]={});
+        if(!forceName||!mm.cat)mm.cat=cat;
+        mm.updated=new Date().toISOString();save();
+      }catch(err){rxAlert('「'+name+'」上传失败：'+err.message+'\n检查一下网络和同步钥匙再试。')}
+    }
+    remote=null;draw();loadRemote();
+  }
+  async function download(name,ref){
+    try{
+      var r=await apiRaw('GET','/contents/files/'+encodeURIComponent(name)+(ref?'?ref='+ref:''),null,true);
+      if(!r.ok)throw new Error('HTTP '+r.status);
+      var blob=await r.blob();
+      var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();
+      setTimeout(function(){URL.revokeObjectURL(a.href)},4000);
+    }catch(err){rxAlert('下载失败：'+err.message)}
+  }
+  async function delFile(name){
+    if(!await rxConfirm('删除「'+name+'」？\n云端会移除这个文件（历史版本仍可在 GitHub 找回）。'))return;
+    var exist=(remote||[]).find(function(f){return f.name===name});
+    try{
+      var r=await apiRaw('DELETE','/contents/files/'+encodeURIComponent(name),{message:'vault: delete '+name,sha:exist&&exist.sha});
+      if(!r.ok)throw new Error('HTTP '+r.status);
+      delete meta().files[name];save();remote=null;draw();loadRemote();
+    }catch(err){rxAlert('删除失败：'+err.message)}
+  }
+  async function history(name){
+    try{
+      var r=await apiRaw('GET','/commits?path='+encodeURIComponent('files/'+name)+'&per_page=20');
+      if(!r.ok)throw new Error('HTTP '+r.status);
+      var j=await r.json();
+      var ov=document.createElement('div');ov.className='rxDlgOv';
+      ov.innerHTML='<div class="rxDlg" role="dialog" aria-modal="true" style="width:min(440px,100%)"><h3>'+e(name)+' · 历史版本</h3>'
+        +'<div class="rxCheckList">'+j.map(function(c){
+            var dte=new Date(c.commit.author.date);
+            return '<label class="rxCheck" style="justify-content:space-between"><span>'+dte.toLocaleString('zh-CN')+'</span>'
+              +'<button type="button" class="vaultPill" data-ref="'+c.sha+'">下载这一版</button></label>';
+          }).join('')+'</div>'
+        +'<div class="rxDlgBtns"><button type="button" class="rxDlgCancel">关闭</button></div></div>';
+      document.body.appendChild(ov);
+      requestAnimationFrame(function(){ov.classList.add('on')});
+      function close(){ov.classList.remove('on');setTimeout(function(){ov.remove()},220)}
+      ov.querySelector('.rxDlgCancel').onclick=close;
+      ov.addEventListener('click',function(ev){if(ev.target===ov)close()});
+      ov.querySelectorAll('[data-ref]').forEach(function(b){b.onclick=function(){download(name,b.dataset.ref)}});
+    }catch(err){rxAlert('读取历史失败：'+err.message)}
+  }
+
+  if('launchQueue' in window){
+    launchQueue.setConsumer(async function(params){
+      if(!params.files||!params.files.length)return;
+      var list=[];
+      for(var i=0;i<params.files.length;i++){try{list.push(await params.files[i].getFile())}catch(e){}}
+      if(!list.length)return;
+      try{await go(11)}catch(e){}
+      setTimeout(function(){uploadFiles(list)},600);
+    });
+  }
+  window.rxVaultDraw=function(){
+    var page=document.getElementById('page');if(!page)return;
+    if(typeof tab!=='undefined'&&tab===11&&!document.getElementById('vaultHost')){
+      page.innerHTML='<h1>文件保险柜</h1><div id="vaultHost"></div>';
+      draw();loadRemote();
+    }
+  };
 })();
 </script>
 </html>
