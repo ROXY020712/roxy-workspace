@@ -2778,10 +2778,12 @@ body.rxNotesCollapsed .notegrid .rxListToggle svg,body.rxMmCollapsed .mmBody .rx
 @media(hover:hover) and (min-width:901px){
   .dashToolboxEdit{opacity:0!important;pointer-events:none;transition:opacity .25s ease,transform .25s ease;transform:scale(.85)}
   .dashToolboxEdit.rxNear{opacity:1!important;pointer-events:auto;transform:scale(1)}
+  .dashToolEdit{opacity:0!important;pointer-events:none;transition:opacity .25s ease,transform .25s ease;transform:scale(.85)}
+  .dashToolEdit.rxNear{opacity:1!important;pointer-events:auto;transform:scale(1)}
 }
 
 .calcell{position:relative}
-.holTag{position:absolute;top:7px;right:7px;width:9px;height:9px;border-radius:999px;background:#f5c542;color:transparent;font-size:0px;line-height:16px;font-weight:600;white-space:nowrap;overflow:hidden;max-width:9px;transition:max-width .3s cubic-bezier(.22,1,.36,1),height .3s,padding .3s;z-index:3;cursor:default}
+.holTag{position:absolute;top:7px;right:7px;min-width:9px;height:9px;text-align:center;box-sizing:border-box;border-radius:999px;background:#f5c542;color:transparent;font-size:0px;line-height:16px;font-weight:600;white-space:nowrap;overflow:hidden;max-width:9px;transition:max-width .3s cubic-bezier(.22,1,.36,1),height .3s,padding .3s;z-index:3;cursor:default}
 .holTag:hover{max-width:90px;height:16px;padding:0 7px;color:#4a3800;font-size:10px}
 .holDot{position:absolute;top:7px;right:7px;width:9px;height:9px;border-radius:50%;background:#f5c542;z-index:2}
 .calcell:has(.payWallet) .holTag{top:30px}
@@ -4053,11 +4055,11 @@ body.mmLocked{overflow:hidden!important}
   if(!window.__rxPencilNear){
     window.__rxPencilNear=true;
     document.addEventListener('mousemove',function(ev){
-      var btn=document.querySelector('.dashToolboxEdit');
-      if(!btn)return;
-      var r=btn.getBoundingClientRect();
-      var dx=ev.clientX-(r.left+r.width/2),dy=ev.clientY-(r.top+r.height/2);
-      btn.classList.toggle('rxNear',Math.hypot(dx,dy)<120);
+      document.querySelectorAll('.dashToolboxEdit,.dashToolEdit').forEach(function(btn){
+        var r=btn.getBoundingClientRect();
+        var dx=ev.clientX-(r.left+r.width/2),dy=ev.clientY-(r.top+r.height/2);
+        btn.classList.toggle('rxNear',Math.hypot(dx,dy)<120);
+      });
     },{passive:true});
   }
   function refresh567(){decorateCal();decorateDash();decorateNotes();decorateMM();decorateDash910();decorateDashTitles();decorateListToggles()}
