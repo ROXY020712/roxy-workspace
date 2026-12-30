@@ -3235,7 +3235,8 @@ body.navDragging{cursor:grabbing;user-select:none;-webkit-user-select:none}
 .panel.editor .richbody{border:0!important;background:transparent!important;box-shadow:none!important;border-radius:0;padding:10px 4px;line-height:1.9;font-size:15.5px;outline:none}
 .panel.editor .richbody:focus{background:linear-gradient(180deg,transparent,rgba(185,151,91,.045))!important}
 
-.noteOverlay .panel.editor{position:relative;flex:none;overflow:visible}
+.noteOverlay .panel.editor{position:relative;flex:none;overflow:visible;display:flex;flex-direction:column}
+.noteOverlay .panel.editor .richbody{flex:1 1 auto;min-height:0;overflow-y:auto}
 .noteHandle{position:absolute;z-index:5;opacity:0;transition:opacity .25s ease .55s}
 .noteOverlay .panel.editor:hover .noteHandle{opacity:1}
 .noteHandle::after{content:'';position:absolute;background:var(--gold2,#b9975b);border-radius:99px}
@@ -3355,7 +3356,7 @@ body.noteResizing .noteHandle{opacity:1;transition-delay:0s}
   /* ---------- 7 · 备忘录放大 ---------- */
   var EXPAND_SVG='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>';
   var SHRINK_SVG='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 3v6H3M15 21v-6h6M3 9l7-7M21 15l-7 7"/></svg>';
-  var noteOv=null,noteHome=null;
+  var noteOv=null,noteHome=null,noteResizedAt=0;
   function setNoteBtn(ed,expanded){
     var b=ed.querySelector('.noteExpandBtn');if(!b)return;
     b.innerHTML=expanded?SHRINK_SVG:EXPAND_SVG;
@@ -3411,18 +3412,13 @@ body.noteResizing .noteHandle{opacity:1;transition-delay:0s}
           document.removeEventListener('pointermove',move);
           document.removeEventListener('pointerup',up);
           document.body.classList.remove('noteResizing');
-          try{localStorage.setItem('roxy-note-size',JSON.stringify({w:ed.offsetWidth,h:ed.offsetHeight}))}catch(e){}
+          noteResizedAt=Date.now();
         }
         document.addEventListener('pointermove',move);
         document.addEventListener('pointerup',up);
       });
       ed.appendChild(h);
     });
-    try{
-      var saved=JSON.parse(localStorage.getItem('roxy-note-size')||'null');
-      if(saved&&saved.w){ed.style.width=Math.min(saved.w,window.innerWidth-32)+'px';ed.style.height=Math.min(saved.h,window.innerHeight-32)+'px';ed.style.maxHeight='none';
-        var body=ed.querySelector('.richbody');if(body)body.style.fontSize=Math.max(14.5,Math.min(18,13+saved.w/260))+'px';}
-    }catch(e){}
   }
   function expandNote(ed){
     noteHome={parent:ed.parentNode,next:ed.nextSibling};
@@ -3430,7 +3426,7 @@ body.noteResizing .noteHandle{opacity:1;transition-delay:0s}
     noteOv.appendChild(ed);document.body.appendChild(noteOv);wireNoteResize(ed);
     setNoteBtn(ed,true);
     requestAnimationFrame(function(){if(noteOv)noteOv.classList.add('on')});
-    noteOv.addEventListener('click',function(ev){if(ev.target===noteOv)closeNote()});
+    noteOv.addEventListener('click',function(ev){if(ev.target===noteOv&&Date.now()-noteResizedAt>350)closeNote()});
     document.addEventListener('keydown',noteKey);
   }
   function noteKey(ev){if(ev.key==='Escape')closeNote()}
