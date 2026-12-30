@@ -3217,6 +3217,35 @@ body.navDragging{cursor:grabbing;user-select:none;-webkit-user-select:none}
 .noteOverlay.on .panel.editor{transform:none}
 .noteOverlay .noteTitle{font-size:25px;font-family:var(--serif)}
 .noteOverlay .richbody{font-size:16.5px;line-height:1.95;min-height:42vh}
+
+/* 备忘录编辑区柔化：去硬框、工具栏成组、正文像纸面 */
+.panel.editor{gap:10px}
+.panel.editor>.fields{gap:7px}
+.panel.editor>.fields button{border:1px solid transparent;background:transparent;color:var(--muted);border-radius:999px;padding:6px 13px;font-size:13px;transition:background .18s ease,color .18s ease}
+.panel.editor>.fields button:hover{background:var(--gold-soft,#f3ead8);color:var(--ink)}
+.panel.editor .noteExpandBtn{border:1px solid var(--line2,#e7dfcd)!important;background:var(--surface,#fff)!important;color:var(--ink)!important;width:34px;height:34px;padding:0!important;display:inline-flex;align-items:center;justify-content:center}
+.panel.editor .noteTitle{border:0!important;background:transparent!important;box-shadow:none!important;padding:6px 2px 2px;font-size:26px;outline:none}
+.panel.editor .noteTitle:focus{border-bottom:1.5px solid var(--gold2,#b9975b)!important;border-radius:0}
+.panel.editor select{border:1px solid transparent;background:var(--gold-soft,#f3ead8);color:var(--gold-ink,#7c6f4e);border-radius:999px;padding:5px 12px;font-size:13px;outline:none;cursor:pointer}
+.panel.editor .richbar{display:flex;flex-wrap:wrap;align-items:center;gap:2px;background:var(--surface2,#faf7ef);border:1px solid var(--line2,#ece4d2);border-radius:16px;padding:6px 8px;margin:2px 0}
+.panel.editor .richbar button{border:0;background:transparent;border-radius:9px;padding:6px 10px;font-size:13px;color:var(--ink2,#55503f);cursor:pointer;transition:background .15s ease}
+.panel.editor .richbar button:hover{background:var(--gold-soft,#efe7d3)}
+.panel.editor .richbar select{background:transparent;color:var(--ink2,#55503f);padding:5px 6px}
+.panel.editor .richbar input[type=color]{width:26px;height:26px;border:0;background:transparent;padding:2px;cursor:pointer;border-radius:8px}
+.panel.editor .richbody{border:0!important;background:transparent!important;box-shadow:none!important;border-radius:0;padding:10px 4px;line-height:1.9;font-size:15.5px;outline:none}
+.panel.editor .richbody:focus{background:linear-gradient(180deg,transparent,rgba(185,151,91,.045))!important}
+
+.noteOverlay .panel.editor{position:relative;flex:none;overflow:visible}
+.noteHandle{position:absolute;z-index:5;opacity:0;transition:opacity .25s ease .55s}
+.noteOverlay .panel.editor:hover .noteHandle{opacity:1}
+.noteHandle::after{content:'';position:absolute;background:var(--gold2,#b9975b);border-radius:99px}
+.nh-e{right:-5px;top:24px;bottom:24px;width:10px;cursor:ew-resize}.nh-e::after{right:4px;top:50%;width:3px;height:44px;transform:translateY(-50%)}
+.nh-w{left:-5px;top:24px;bottom:24px;width:10px;cursor:ew-resize}.nh-w::after{left:4px;top:50%;width:3px;height:44px;transform:translateY(-50%)}
+.nh-s{bottom:-5px;left:24px;right:24px;height:10px;cursor:ns-resize}.nh-s::after{bottom:4px;left:50%;height:3px;width:44px;transform:translateX(-50%)}
+.nh-se{right:-7px;bottom:-7px;width:20px;height:20px;cursor:nwse-resize}.nh-se::after{right:5px;bottom:5px;width:11px;height:11px;border-radius:3px}
+.nh-sw{left:-7px;bottom:-7px;width:20px;height:20px;cursor:nesw-resize}.nh-sw::after{left:5px;bottom:5px;width:11px;height:11px;border-radius:3px}
+body.noteResizing{user-select:none}
+body.noteResizing .noteHandle{opacity:1;transition-delay:0s}
 </style>
 <script>
 (function(){
@@ -3330,7 +3359,7 @@ body.navDragging{cursor:grabbing;user-select:none;-webkit-user-select:none}
   function setNoteBtn(ed,expanded){
     var b=ed.querySelector('.noteExpandBtn');if(!b)return;
     b.innerHTML=expanded?SHRINK_SVG:EXPAND_SVG;
-    b.title=expanded?t('Collapse','缩小'):t('Expand','放大');
+    b.removeAttribute('title');b.dataset.rxTip=expanded?t('Collapse','缩小'):t('Expand','放大');
     b.setAttribute('aria-label',expanded?t('Collapse note','缩小备忘录'):t('Expand note','放大备忘录'));
   }
   function decorateNotes(){
@@ -3341,7 +3370,7 @@ body.navDragging{cursor:grabbing;user-select:none;-webkit-user-select:none}
       if(fresh&&fresh!==cur){
         if(cur)cur.remove();
         noteOv.appendChild(fresh);
-        wireNoteBtn(fresh);setNoteBtn(fresh,true);
+        wireNoteBtn(fresh);setNoteBtn(fresh,true);wireNoteResize(fresh);
       }
       return;
     }
@@ -3358,10 +3387,47 @@ body.navDragging{cursor:grabbing;user-select:none;-webkit-user-select:none}
     });
     bar.appendChild(b);setNoteBtn(ed,!!noteOv);
   }
+
+  function wireNoteResize(ed){
+    if(ed.querySelector('.noteHandle'))return;
+    ['e','w','s','se','sw'].forEach(function(dir){
+      var h=document.createElement('span');h.className='noteHandle nh-'+dir;h.dataset.dir=dir;
+      h.addEventListener('pointerdown',function(ev){
+        ev.preventDefault();ev.stopPropagation();
+        var r=ed.getBoundingClientRect(),sx=ev.clientX,sy=ev.clientY,sw=r.width,sh=r.height;
+        document.body.classList.add('noteResizing');
+        function move(e2){
+          var dx=e2.clientX-sx,dy=e2.clientY-sy,w=sw,hh=sh;
+          if(dir.indexOf('e')>=0)w=sw+dx;
+          if(dir.indexOf('w')>=0)w=sw-dx;
+          if(dir.indexOf('s')>=0)hh=sh+dy;
+          w=Math.max(420,Math.min(w,window.innerWidth-32));
+          hh=Math.max(360,Math.min(hh,window.innerHeight-32));
+          ed.style.width=w+'px';ed.style.height=hh+'px';ed.style.maxHeight='none';
+          var body=ed.querySelector('.richbody');
+          if(body)body.style.fontSize=Math.max(14.5,Math.min(18,13+w/260))+'px';
+        }
+        function up(){
+          document.removeEventListener('pointermove',move);
+          document.removeEventListener('pointerup',up);
+          document.body.classList.remove('noteResizing');
+          try{localStorage.setItem('roxy-note-size',JSON.stringify({w:ed.offsetWidth,h:ed.offsetHeight}))}catch(e){}
+        }
+        document.addEventListener('pointermove',move);
+        document.addEventListener('pointerup',up);
+      });
+      ed.appendChild(h);
+    });
+    try{
+      var saved=JSON.parse(localStorage.getItem('roxy-note-size')||'null');
+      if(saved&&saved.w){ed.style.width=Math.min(saved.w,window.innerWidth-32)+'px';ed.style.height=Math.min(saved.h,window.innerHeight-32)+'px';ed.style.maxHeight='none';
+        var body=ed.querySelector('.richbody');if(body)body.style.fontSize=Math.max(14.5,Math.min(18,13+saved.w/260))+'px';}
+    }catch(e){}
+  }
   function expandNote(ed){
     noteHome={parent:ed.parentNode,next:ed.nextSibling};
     noteOv=document.createElement('div');noteOv.className='noteOverlay';
-    noteOv.appendChild(ed);document.body.appendChild(noteOv);
+    noteOv.appendChild(ed);document.body.appendChild(noteOv);wireNoteResize(ed);
     setNoteBtn(ed,true);
     requestAnimationFrame(function(){if(noteOv)noteOv.classList.add('on')});
     noteOv.addEventListener('click',function(ev){if(ev.target===noteOv)closeNote()});
@@ -3375,6 +3441,7 @@ body.navDragging{cursor:grabbing;user-select:none;-webkit-user-select:none}
     ov.classList.remove('on');
     setTimeout(function(){
       var ed=ov.querySelector('.panel.editor');
+      if(ed){ed.style.width='';ed.style.height='';ed.style.maxHeight='';ed.querySelectorAll('.noteHandle').forEach(function(h){h.remove()});var rb=ed.querySelector('.richbody');if(rb)rb.style.fontSize=''}
       if(ed&&noteHome&&document.body.contains(noteHome.parent)){
         noteHome.parent.insertBefore(ed,noteHome.next);setNoteBtn(ed,false);
       }else if(ed&&document.querySelector('.notegrid')){
