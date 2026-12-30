@@ -4308,8 +4308,8 @@ body.mmLocked{overflow:hidden!important}
 .vaultCard h3{font-size:15px;margin:14px 0 6px;font-weight:600;word-break:break-all}
 .vaultMeta{font-size:12px;color:#9a9587;line-height:1.8}
 .vaultTag{display:inline-block;background:#f3ecdc;color:#8a7a52;border-radius:999px;padding:2px 10px;font-size:11px;margin-right:6px}
-.vaultPin{position:absolute;top:14px;right:14px;background:none;border:0;font-size:17px;color:#d8d2c2;cursor:pointer}
-.vaultPin.on{color:#c3a35f}
+.vaultPin{position:absolute;top:12px;right:12px;background:none;border:0;font-size:21px;line-height:1;color:#c9c2ae;cursor:pointer;padding:4px}
+.vaultPin.on{color:#c3a35f!important}.vaultPin:hover{color:#a8894f}
 .vaultActs{display:flex;gap:8px;margin-top:16px}
 .vaultActs button{flex:1;border:1px solid var(--line);background:#faf8f2;border-radius:10px;padding:8px 0;font-size:12.5px;cursor:pointer;color:#4a463c}
 .vaultActs button.pri{background:#262420!important;color:#f3efe6!important;border-color:#262420!important}
@@ -4325,7 +4325,8 @@ body.mmLocked{overflow:hidden!important}
   try{names[11]=['File Vault','文件保险柜']}catch(e){}
   try{ICONS[11]='<rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="12" cy="12" r="3.2"/><path d="M12 8.8V7M12 17v-1.8M8.8 12H7M17 12h-1.8"/>'}catch(e){}
   var _navOrder=window.navOrder;
-  if(_navOrder){window.navOrder=function(){var a=_navOrder();if(a.indexOf(11)<0){var i=a.indexOf(8);a.splice(i<0?a.length:i,0,11)}return a}}
+  if(_navOrder){window.navOrder=function(){var a=_navOrder();if(a.indexOf(11)<0){var i=a.indexOf(8);a.splice(i<0?a.length:i,0,11)}return a};
+    setTimeout(function(){try{if(typeof render==='function')render()}catch(e){}},50)}
   var curCat='全部',query='',remote=null,loading=false;
   function meta(){if(!d.vault)d.vault={cats:['模板','报表','其他'],files:{}};if(!d.vault.cats)d.vault.cats=['模板','报表','其他'];if(!d.vault.files)d.vault.files={};return d.vault}
   function getCfg(){try{var c=JSON.parse(localStorage.getItem('roxy-workspace-github')||'null');return c&&c.token?c:null}catch(e){return null}}
@@ -4373,9 +4374,9 @@ body.mmLocked{overflow:hidden!important}
       +(cfgOk()?'':'<p class="vaultEmpty">还没有连接云端同步，连接后才能上传和下载文件。</p>')
       +(list.length?'<div class="vaultGrid">'+list.map(function(f){
           var ext=(f.name.split('.').pop()||'').toUpperCase().slice(0,4);
-          return '<div class="vaultCard"><button class="vaultPin'+(f.pin?' on':'')+'" data-pin="'+e(f.name)+'" title="置顶">★</button>'
+          return '<div class="vaultCard"><button class="vaultPin'+(f.pin?' on':'')+'" data-pin="'+e(f.name)+'" title="'+(f.pin?'取消置顶':'置顶')+'">'+(f.pin?'★':'☆')+'</button>'
             +'<div class="vaultIc">'+e(ext)+'</div><h3>'+e(f.name)+'</h3>'
-            +'<div class="vaultMeta"><span class="vaultTag">'+e(f.cat)+'</span>'+fmtSize(f.size)+(f.updated?' · 更新于 '+fmtDate(f.updated):'')+'</div>'
+            +'<div class="vaultMeta"><span class="vaultTag" data-setcat="'+e(f.name)+'" title="点击分类" style="cursor:pointer">'+e(f.cat)+' ▾</span>'+fmtSize(f.size)+(f.updated?' · 更新于 '+fmtDate(f.updated):'')+'</div>'
             +'<div class="vaultActs"><button class="pri" data-dl="'+e(f.name)+'">下载</button>'
             +'<button data-replace="'+e(f.name)+'">替换新版</button>'
             +'<button data-hist="'+e(f.name)+'">历史</button>'
@@ -4407,6 +4408,7 @@ body.mmLocked{overflow:hidden!important}
     ['dragenter','dragover'].forEach(function(ev){drop.addEventListener(ev,function(e2){e2.preventDefault();drop.classList.add('over')})});
     ['dragleave','drop'].forEach(function(ev){drop.addEventListener(ev,function(e2){e2.preventDefault();drop.classList.remove('over')})});
     drop.addEventListener('drop',function(e2){uploadFiles([].slice.call(e2.dataTransfer.files))});
+    host.querySelectorAll('[data-setcat]').forEach(function(tag){tag.onclick=function(){setCat(tag.dataset.setcat)}});
     host.querySelectorAll('[data-pin]').forEach(function(b){b.onclick=function(){
       var m=meta(),f=m.files[b.dataset.pin]||(m.files[b.dataset.pin]={});f.pin=!f.pin;save();draw()}});
     host.querySelectorAll('[data-dl]').forEach(function(b){b.onclick=function(){download(b.dataset.dl)}});
@@ -4415,6 +4417,29 @@ body.mmLocked{overflow:hidden!important}
     var rf=host.querySelector('#vaultReplaceFile'),replaceName=null;
     host.querySelectorAll('[data-replace]').forEach(function(b){b.onclick=function(){replaceName=b.dataset.replace;rf.click()}});
     rf.onchange=function(){if(rf.files[0])uploadFiles([rf.files[0]],replaceName);rf.value=''};
+  }
+  function setCat(name){
+    var m=meta(),cur=(m.files[name]||{}).cat||'未分类';
+    var ov=document.createElement('div');ov.className='rxDlgOv';
+    ov.innerHTML='<div class="rxDlg" role="dialog" aria-modal="true" style="width:min(400px,100%)"><h3>选择分类</h3>'
+      +'<div class="rxCheckList">'+['未分类'].concat(m.cats).map(function(c){
+          return '<label class="rxCheck"><input type="radio" name="vaultCat" value="'+e(c)+'"'+(c===cur?' checked':'')+'>'+e(c)+'</label>';
+        }).join('')
+      +'<label class="rxCheck"><input type="radio" name="vaultCat" value="__new__">新建分类…</label></div>'
+      +'<div class="rxDlgBtns"><button type="button" class="rxDlgCancel">取消</button><button type="button" class="rxDlgOk">确定</button></div></div>';
+    document.body.appendChild(ov);
+    requestAnimationFrame(function(){ov.classList.add('on')});
+    function close(){ov.classList.remove('on');setTimeout(function(){ov.remove()},220)}
+    ov.querySelector('.rxDlgCancel').onclick=close;
+    ov.addEventListener('click',function(ev){if(ev.target===ov)close()});
+    ov.querySelector('.rxDlgOk').onclick=async function(){
+      var sel=ov.querySelector('input[name=vaultCat]:checked');if(!sel){close();return}
+      var c=sel.value;
+      if(c==='__new__'){close();c=await rxPrompt('新分类名称');if(!c)return;c=c.trim();if(!c)return;
+        if(m.cats.indexOf(c)<0)m.cats.push(c);}
+      else close();
+      var mm=m.files[name]||(m.files[name]={});mm.cat=c;save();draw();
+    };
   }
   function b64(buf){
     var bytes=new Uint8Array(buf),bin='';
