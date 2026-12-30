@@ -3247,6 +3247,14 @@ body.navDragging{cursor:grabbing;user-select:none;-webkit-user-select:none}
 .nh-sw{left:-7px;bottom:-7px;width:20px;height:20px;cursor:nesw-resize}.nh-sw::after{left:5px;bottom:5px;width:11px;height:11px;border-radius:3px}
 body.noteResizing{user-select:none}
 body.noteResizing .noteHandle{opacity:1;transition-delay:0s}
+
+.mmOverlay{position:fixed;inset:0;z-index:1300;background:rgba(38,34,26,.32);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);display:flex;align-items:center;justify-content:center;padding:3vh 3vw;opacity:0;transition:opacity .28s ease;overscroll-behavior:contain}
+.mmOverlay.on{opacity:1}
+.mmOverlay .mmCanvasCard{width:min(1500px,100%);height:94vh;display:flex;flex-direction:column;transform:scale(.94) translateY(14px);transition:transform .34s cubic-bezier(.22,.9,.28,1);box-shadow:0 34px 80px rgba(40,32,18,.35)}
+.mmOverlay.on .mmCanvasCard{transform:none}
+.mmOverlay .mmStage{flex:1;height:auto!important;min-height:0}
+.mmExpandBtn{margin-left:auto}
+body.mmLocked{overflow:hidden!important}
 </style>
 <script>
 (function(){
@@ -3446,7 +3454,59 @@ body.noteResizing .noteHandle{opacity:1;transition-delay:0s}
       ov.remove();noteHome=null;decorateNotes();
     },300);
   }
-  function refresh567(){decorateCal();decorateDash();decorateNotes()}
+
+  /* ---------- 思维导图放大居中 ---------- */
+  var mmOv=null,mmHome=null;
+  function decorateMM(){
+    if(mmOv&&document.body.contains(mmOv)){
+      var fresh=document.querySelector('.mmBody .mmCanvasCard');
+      var cur=mmOv.querySelector('.mmCanvasCard');
+      if(fresh&&fresh!==cur){if(cur)cur.remove();mmOv.appendChild(fresh);wireMMBtn(fresh,true);if(typeof mmBind==='function')mmBind();if(typeof mmDraw==='function')mmDraw()}
+      return;
+    }
+    var card=document.querySelector('.mmCanvasCard');
+    if(card)wireMMBtn(card,false);
+  }
+  function wireMMBtn(card,expanded){
+    var bar=card.querySelector('.mmBar');if(!bar)return;
+    var b=bar.querySelector('.mmExpandBtn');
+    if(!b){
+      b=document.createElement('button');b.type='button';b.className='mmExpandBtn';
+      b.addEventListener('click',function(ev){ev.stopPropagation();if(mmOv)closeMM();else expandMM(card)});
+      bar.appendChild(b);
+    }
+    b.innerHTML=expanded?SHRINK_SVG:EXPAND_SVG;
+    b.removeAttribute('title');b.dataset.rxTip=expanded?t('Collapse','缩小'):t('Expand','放大');
+    b.setAttribute('aria-label',expanded?t('Collapse mind map','缩小思维导图'):t('Expand mind map','放大思维导图'));
+  }
+  function expandMM(card){
+    mmHome={parent:card.parentNode,next:card.nextSibling};
+    mmOv=document.createElement('div');mmOv.className='mmOverlay';
+    mmOv.appendChild(card);document.body.appendChild(mmOv);
+    document.body.classList.add('mmLocked');
+    wireMMBtn(card,true);
+    requestAnimationFrame(function(){if(mmOv)mmOv.classList.add('on');if(typeof mmDraw==='function')mmDraw()});
+    mmOv.addEventListener('click',function(ev){if(ev.target===mmOv)closeMM()});
+    mmOv.addEventListener('wheel',function(ev){ev.preventDefault()},{passive:false});
+    mmOv.addEventListener('touchmove',function(ev){if(!ev.target.closest('.mmStage'))ev.preventDefault()},{passive:false});
+    document.addEventListener('keydown',mmKey);
+  }
+  function mmKey(ev){if(ev.key==='Escape')closeMM()}
+  function closeMM(){
+    if(!mmOv)return;
+    var ov=mmOv;mmOv=null;
+    document.removeEventListener('keydown',mmKey);
+    document.body.classList.remove('mmLocked');
+    ov.classList.remove('on');
+    setTimeout(function(){
+      var card=ov.querySelector('.mmCanvasCard');
+      if(card&&mmHome&&document.body.contains(mmHome.parent)){mmHome.parent.insertBefore(card,mmHome.next);wireMMBtn(card,false)}
+      ov.remove();mmHome=null;
+      if(typeof mmDraw==='function')mmDraw();
+      decorateMM();
+    },300);
+  }
+  function refresh567(){decorateCal();decorateDash();decorateNotes();decorateMM()}
   if(typeof render==='function'){
     var origRender567=render;
     render=function(){origRender567();refresh567()};
