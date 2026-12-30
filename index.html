@@ -2743,10 +2743,14 @@ body.msDraggingBody{user-select:none;-webkit-user-select:none;cursor:grabbing}
 .rxListToggle{position:absolute;top:14px;left:-33px;z-index:5;width:26px;height:26px;padding:0!important;min-width:26px;border-radius:50%!important;border:1px solid var(--gold2)!important;background:var(--gold-soft)!important;color:var(--ink2)!important;display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:.8;transition:opacity .2s,transform .3s}
 .rxListToggle:hover{opacity:1}
 .rxListToggle svg{flex:none;width:14px;height:14px;display:block;transition:transform .3s}
-body.rxNotesCollapsed .notegrid{grid-template-columns:1fr!important}
-body.rxNotesCollapsed .notelist{display:none!important}
-body.rxMmCollapsed .mmBody{grid-template-columns:1fr!important}
-body.rxMmCollapsed .mmList{display:none!important}
+@media(min-width:901px){
+.notegrid{grid-template-columns:280px minmax(0,1fr)!important;transition:grid-template-columns .5s cubic-bezier(.22,1,.36,1)}
+.mmBody{grid-template-columns:230px minmax(0,1fr)!important;transition:grid-template-columns .5s cubic-bezier(.22,1,.36,1)}
+.notelist,.mmList{overflow:hidden;min-width:0;transition:opacity .3s ease,transform .5s cubic-bezier(.22,1,.36,1),padding .5s cubic-bezier(.22,1,.36,1)}
+body.rxNotesCollapsed .notegrid{grid-template-columns:0px minmax(0,1fr)!important;gap:0!important}
+body.rxMmCollapsed .mmBody{grid-template-columns:0px minmax(0,1fr)!important;gap:0!important}
+body.rxNotesCollapsed .notelist,body.rxMmCollapsed .mmList{opacity:0;transform:translateX(-18px);pointer-events:none;border-color:transparent!important;box-shadow:none!important;padding-left:0!important;padding-right:0!important}
+}
 body.rxNotesCollapsed .notegrid .rxListToggle svg,body.rxMmCollapsed .mmBody .rxListToggle svg{transform:rotate(180deg)}
 @media(max-width:900px){.rxListToggle{display:none}}
 
@@ -2759,6 +2763,30 @@ body.rxNotesCollapsed .notegrid .rxListToggle svg,body.rxMmCollapsed .mmBody .rx
 .sortModal .sortHandle:active{cursor:grabbing}
 .sortModal .sortRow.rxDragging{position:relative;z-index:3;box-shadow:0 12px 28px rgba(38,36,32,.16);border:1px solid var(--gold2);background:var(--gold-soft)}
 .sortModal .sortRow.rxShift{transition:transform .22s cubic-bezier(.22,1,.36,1)}
+
+@media(min-width:901px){
+  .notegrid{height:calc(100vh - 276px);min-height:420px}
+  .notegrid>.panel{height:100%;min-height:0;overflow-y:auto}
+  .notegrid>.panel.editor{display:flex;flex-direction:column;overflow:hidden}
+  .notegrid>.panel.editor .richbody{flex:1;min-height:0;overflow-y:auto}
+  .mmBody{height:calc(100vh - 264px);min-height:420px}
+  .mmBody>.mmList{height:100%;overflow-y:auto}
+  .mmBody>.mmCanvasCard{height:100%;min-height:0;display:flex;flex-direction:column}
+  .mmBody>.mmCanvasCard .mmStage{flex:1;min-height:0}
+}
+
+@media(hover:hover) and (min-width:901px){
+  .dashToolboxEdit{opacity:0!important;pointer-events:none;transition:opacity .25s ease,transform .25s ease;transform:scale(.85)}
+  .dashToolboxEdit.rxNear{opacity:1!important;pointer-events:auto;transform:scale(1)}
+}
+
+.calcell{position:relative}
+.holTag{position:absolute;top:7px;right:7px;width:9px;height:9px;border-radius:999px;background:#f5c542;color:transparent;font-size:0px;line-height:16px;font-weight:600;white-space:nowrap;overflow:hidden;max-width:9px;transition:max-width .3s cubic-bezier(.22,1,.36,1),height .3s,padding .3s;z-index:3;cursor:default}
+.holTag:hover{max-width:90px;height:16px;padding:0 7px;color:#4a3800;font-size:10px}
+.holDot{position:absolute;top:7px;right:7px;width:9px;height:9px;border-radius:50%;background:#f5c542;z-index:2}
+.calcell:has(.payWallet) .holTag{top:30px}
+.miniHolDot{position:absolute;left:50%;bottom:1px;transform:translateX(-50%);width:5px;height:5px;border-radius:50%;background:#262420;pointer-events:none}
+.dashMiniGrid>span{position:relative}
 </style>
 <script>
 (function(){
@@ -3386,8 +3414,17 @@ body.mmLocked{overflow:hidden!important}
   function lastWorkday(y,m){var d=new Date(y,m+1,0);while(d.getDay()===0||d.getDay()===6)d.setDate(d.getDate()-1);return d.getDate()}
   function isPayday(ds){var p=ds.split('-').map(Number);return p[2]===lastWorkday(p[0],p[1]-1)}
   var WALLET='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18"/><circle cx="17" cy="15" r="1.4" fill="currentColor" stroke="none"/></svg>';
+
+  var HOLIDAY_RANGES=[['2026-12-25','2026-12-25','圣诞节'],['2027-01-01','2027-01-03','元旦'],['2027-02-05','2027-02-13','春节'],['2027-04-03','2027-04-05','清明'],['2027-05-01','2027-05-05','劳动节'],['2027-06-09','2027-06-11','端午'],['2027-09-15','2027-09-17','中秋'],['2027-10-01','2027-10-07','国庆'],['2027-12-25','2027-12-25','圣诞节'],['2028-01-01','2028-01-03','元旦'],['2028-01-26','2028-02-03','春节'],['2028-04-04','2028-04-06','清明'],['2028-05-01','2028-05-05','劳动节'],['2028-05-28','2028-05-30','端午'],['2028-10-01','2028-10-07','国庆'],['2028-12-25','2028-12-25','圣诞节']];
+  function holidayOf(ds){for(var i=0;i<HOLIDAY_RANGES.length;i++){if(ds>=HOLIDAY_RANGES[i][0]&&ds<=HOLIDAY_RANGES[i][1])return{name:HOLIDAY_RANGES[i][2],first:ds===HOLIDAY_RANGES[i][0]}}return null}
   function decorateCal(){
     document.querySelectorAll('.calcell[data-date]').forEach(function(c){
+      var hol=holidayOf(c.dataset.date);
+      if(hol&&!c.querySelector('.holTag,.holDot')){
+        var hs=document.createElement('span');
+        hs.className='holTag';hs.textContent=hol.name
+        hs.title=hol.name;c.appendChild(hs);
+      }
       if(c.querySelector('.payWallet'))return;
       if(isPayday(c.dataset.date)){
         var s=document.createElement('span');s.className='payWallet';s.innerHTML=WALLET;
@@ -3433,6 +3470,14 @@ body.mmLocked{overflow:hidden!important}
           el.parentNode.appendChild(s);
           el.parentNode.title=t('Payday','工资日');
         }
+      });
+    }
+    if(grid&&!grid.querySelector('.miniHolDot')){
+      var n2=new Date();
+      grid.querySelectorAll('.dashMiniNum').forEach(function(el){
+        var ds=n2.getFullYear()+'-'+String(n2.getMonth()+1).padStart(2,'0')+'-'+String(+el.textContent).padStart(2,'0');
+        var hol=holidayOf(ds);
+        if(hol){var s=document.createElement('span');s.className='miniHolDot';s.title=hol.name;el.parentNode.appendChild(s);el.parentNode.title=hol.name}
       });
     }
     if(grid&&!grid.dataset.wired){
@@ -3865,8 +3910,8 @@ body.mmLocked{overflow:hidden!important}
     var rxTopTimer=null;
     document.addEventListener('mousemove',function(ev){
       if(window.innerWidth<=900)return;
-      if(ev.clientY<64){clearTimeout(rxTopTimer);document.body.classList.add('rxTopShow')}
-      else if(ev.clientY>110){clearTimeout(rxTopTimer);rxTopTimer=setTimeout(function(){document.body.classList.remove('rxTopShow')},250)}
+      if(ev.clientY<64&&ev.clientX>window.innerWidth-460){clearTimeout(rxTopTimer);document.body.classList.add('rxTopShow')}
+      else if(ev.clientY>110||ev.clientX<window.innerWidth-520){clearTimeout(rxTopTimer);rxTopTimer=setTimeout(function(){document.body.classList.remove('rxTopShow')},250)}
     },{passive:true});
   }
 
@@ -3954,6 +3999,67 @@ body.mmLocked{overflow:hidden!important}
       save();el.remove();render();
     };
   };
+
+  /* 空白便签自动丢弃（Apple 备忘录式）：没写任何内容就不保存 */
+  function rxNotePristine(n){
+    if(!n||n.pin)return false;
+    var title=(n.title||'').trim();
+    var body=(n.body||'').replace(/<[^>]*>/g,'').replace(/&nbsp;/g,' ').trim();
+    if((title==='新便签'||title==='New note'||title==='')&&body==='')return true;
+    var tpl=['会议主题：参会人员：讨论内容：会议结论：待跟进事项：','Topic:Attendees:Discussion:Decisions:Action items:'];
+    var flat=body.replace(/\s+/g,'');
+    if((title==='会议记录'||title==='Meeting notes')&&tpl.indexOf(flat)>-1)return true;
+    return false;
+  }
+  function rxPruneNote(){
+    if(typeof activeNote==='undefined'||activeNote===null||!d.notes[activeNote])return false;
+    if(!rxNotePristine(d.notes[activeNote]))return false;
+    d.notes.splice(activeNote,1);activeNote=null;save();return true;
+  }
+  if(!window.__rxNotePrune){
+    window.__rxNotePrune=true;
+    var _newNote=window.newNote;
+    window.newNote=function(meeting){rxPruneNote();_newNote(meeting)};
+    var _go=window.go;
+    window.go=function(n){if(n!==9)rxPruneNote();return _go(n)};
+    document.addEventListener('click',function(ev){
+      var btn=ev.target.closest&&ev.target.closest('#noteList > button');
+      if(!btn)return;
+      var m=/activeNote=(\d+)/.exec(btn.getAttribute('onclick')||'');
+      if(!m)return;
+      var target=+m[1];
+      if(target!==activeNote&&rxNotePristine(d.notes[activeNote])){
+        var removed=activeNote;
+        d.notes.splice(removed,1);save();
+        if(target>removed)target--;
+        ev.preventDefault();ev.stopPropagation();
+        activeNote=target;render();
+      }
+    },true);
+  }
+
+    var _go2=window.go;
+    window.go=function(n){
+      var r=_go2(n);
+      if(n===9){Promise.resolve(r).then(function(){
+        var before=d.notes.length;
+        d.notes=d.notes.filter(function(note,i){return i===activeNote||!rxNotePristine(note)});
+        if(d.notes.length!==before){save();render()}
+      })}
+      return r;
+    };
+
+  /* 工具箱铅笔：鼠标靠近才显现 */
+  if(!window.__rxPencilNear){
+    window.__rxPencilNear=true;
+    document.addEventListener('mousemove',function(ev){
+      var btn=document.querySelector('.dashToolboxEdit');
+      if(!btn)return;
+      var r=btn.getBoundingClientRect();
+      var dx=ev.clientX-(r.left+r.width/2),dy=ev.clientY-(r.top+r.height/2);
+      btn.classList.toggle('rxNear',Math.hypot(dx,dy)<120);
+    },{passive:true});
+  }
   function refresh567(){decorateCal();decorateDash();decorateNotes();decorateMM();decorateDash910();decorateDashTitles();decorateListToggles()}
   if(typeof render==='function'){
     var origRender567=render;
