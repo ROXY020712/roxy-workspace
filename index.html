@@ -4295,7 +4295,7 @@ body.mmLocked{overflow:hidden!important}
 .vaultBar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:18px 0}
 .vaultSearch{flex:1;min-width:180px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 16px;font-size:14px;color:var(--ink)}
 .vaultPill{border:1px solid var(--line2);background:var(--surface);border-radius:999px;padding:9px 16px;font-size:13px;cursor:pointer;color:var(--ink)}
-.vaultPill.on{background:#262420;color:#f3efe6;border-color:#262420}
+.vaultPill.on{background:#262420!important;color:#f3efe6!important;border-color:#262420!important}
 .vaultPill .x{margin-left:7px;color:#b7b0a0}.vaultPill .x:hover{color:#c0392b}
 .vaultPill.add{border-style:dashed;color:#8a7a52}
 .vaultDrop{border:1.5px dashed #c9bfa4;background:#f7f3e9;border-radius:20px;padding:28px;text-align:center;color:#8a7a52;margin-bottom:20px;cursor:pointer}
@@ -4312,7 +4312,7 @@ body.mmLocked{overflow:hidden!important}
 .vaultPin.on{color:#c3a35f}
 .vaultActs{display:flex;gap:8px;margin-top:16px}
 .vaultActs button{flex:1;border:1px solid var(--line);background:#faf8f2;border-radius:10px;padding:8px 0;font-size:12.5px;cursor:pointer;color:#4a463c}
-.vaultActs button.pri{background:#262420;color:#f3efe6;border-color:#262420}
+.vaultActs button.pri{background:#262420!important;color:#f3efe6!important;border-color:#262420!important}
 .vaultUsage{margin-top:20px;background:var(--surface);border-radius:16px;padding:16px 20px;font-size:12.5px;color:#8a8578;display:flex;align-items:center;gap:16px}
 .vaultMeter{flex:1;height:6px;background:#eee9db;border-radius:99px;overflow:hidden}.vaultMeter i{display:block;height:100%;background:#c3a35f}
 .vaultEmpty{color:#9a9587;font-size:14px;padding:24px 4px}
@@ -4328,9 +4328,10 @@ body.mmLocked{overflow:hidden!important}
   if(_navOrder){window.navOrder=function(){var a=_navOrder();if(a.indexOf(11)<0){var i=a.indexOf(8);a.splice(i<0?a.length:i,0,11)}return a}}
   var curCat='全部',query='',remote=null,loading=false;
   function meta(){if(!d.vault)d.vault={cats:['模板','报表','其他'],files:{}};if(!d.vault.cats)d.vault.cats=['模板','报表','其他'];if(!d.vault.files)d.vault.files={};return d.vault}
-  function cfgOk(){return typeof cfg!=='undefined'&&cfg&&cfg.token&&cfg.owner&&cfg.repo}
+  function getCfg(){try{var c=JSON.parse(localStorage.getItem('roxy-workspace-github')||'null');return c&&c.token?c:null}catch(e){return null}}
+  function cfgOk(){var c=getCfg();return !!(c&&c.token&&c.owner&&c.repo)}
   function apiRaw(method,path,body,raw){
-    return fetch('https://api.github.com/repos/'+encodeURIComponent(cfg.owner)+'/'+encodeURIComponent(cfg.repo)+path,{
+    var cfg=getCfg();return fetch('https://api.github.com/repos/'+encodeURIComponent(cfg.owner)+'/'+encodeURIComponent(cfg.repo)+path,{
       method:method,cache:'no-store',
       headers:{'Accept':raw?'application/vnd.github.raw+json':'application/vnd.github+json','Authorization':'Bearer '+cfg.token,'X-GitHub-Api-Version':'2022-11-28'},
       body:body?JSON.stringify(body):undefined});
