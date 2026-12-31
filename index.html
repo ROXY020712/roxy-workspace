@@ -4597,18 +4597,32 @@ body.mmLocked{overflow:hidden!important}
       var pname=nameEl?nameEl.textContent.trim():'';
       var notes=d.notes.map(function(n,i){return{n:n,i:i}}).filter(function(x){return x.n.project&&x.n.project===pname});
       var btn=document.createElement('button');btn.type='button';
-      btn.className=riskBtn.className;btn.textContent='便签 '+notes.length;
+      btn.className=riskBtn.className+' rxNotesTab';btn.classList.remove('active');btn.textContent='便签 '+notes.length;
       riskBtn.parentElement.appendChild(btn);
+      btn.setAttribute('data-no-flip','');
       btn.addEventListener('click',function(ev){
         ev.stopPropagation();
-        var pane=back.querySelector('.rxProjNotes');
-        if(pane){pane.remove();return}
-        pane=document.createElement('div');pane.className='rxProjNotes';
-        pane.innerHTML=notes.length?notes.map(function(x){
-          return '<button type="button" onclick="event.stopPropagation();rxOpenNote('+x.i+')">'+e(x.n.title||'新便签')
-            +'<small>'+String(x.n.updated||'').slice(0,10)+'</small></button>';
-        }).join(''):'<small style="color:var(--muted)">还没有关联便签，去随手便签里给便签选这个项目。</small>';
-        back.appendChild(pane);
+        var wrap=back.querySelector('.pdTabsWrap');if(!wrap)return;
+        wrap.querySelectorAll('.pdTab').forEach(function(b){b.classList.remove('active')});
+        btn.classList.add('active');
+        wrap.querySelectorAll('.pdPanel').forEach(function(pn){pn.hidden=true});
+        var pane=wrap.querySelector('.rxProjNotes');
+        if(!pane){
+          pane=document.createElement('div');pane.className='pdPanel rxProjNotes';
+          pane.innerHTML=notes.length?notes.map(function(x){
+            return '<button type="button" data-no-flip onclick="event.stopPropagation();rxOpenNote('+x.i+')">'+e(x.n.title||'新便签')
+              +'<small>'+String(x.n.updated||'').slice(0,10)+'</small></button>';
+          }).join(''):'<small style="color:var(--muted)">还没有关联便签，去随手便签里给便签选这个项目。</small>';
+          wrap.appendChild(pane);
+        }
+        pane.hidden=false;
+      });
+      riskBtn.parentElement.querySelectorAll('.pdTab:not(.rxNotesTab)').forEach(function(b){
+        b.addEventListener('click',function(){
+          var wrap=back.querySelector('.pdTabsWrap');if(!wrap)return;
+          var pane=wrap.querySelector('.rxProjNotes');if(pane)pane.hidden=true;
+          btn.classList.remove('active');
+        });
       });
     });
   };
