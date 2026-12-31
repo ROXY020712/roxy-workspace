@@ -4283,7 +4283,7 @@ body.mmLocked{overflow:hidden!important}
     ov.addEventListener('click',function(ev){if(ev.target===ov)done(false)});
     ov.addEventListener('keydown',function(ev){if(ev.key==='Escape')done(false);if(ev.key==='Enter')done(true)});
   }
-  function refresh567(){decorateLock();decorateQuick();if(window.rxVaultDraw)rxVaultDraw();decorateCal();decorateDash();decorateNotes();decorateMM();decorateDash910();decorateDashTitles();decorateListToggles()}
+  function refresh567(){decorateLock();decorateQuick();if(window.rxVaultDraw)rxVaultDraw();if(window.rxDecorate1113)rxDecorate1113();if(window.rxLocalDraw&&document.getElementById('vaultHost'))rxLocalDraw();decorateCal();decorateDash();decorateNotes();decorateMM();decorateDash910();decorateDashTitles();decorateListToggles()}
   if(typeof render==='function'){
     var origRender567=render;
     render=function(){origRender567();refresh567()};
@@ -4524,6 +4524,184 @@ body.mmLocked{overflow:hidden!important}
       draw();loadRemote();
     }
   };
+})();
+</script>
+<style>
+.rxNoteProj{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12.5px;color:var(--muted)}
+.rxNoteProj select{border:1px solid var(--line2);background:var(--surface);border-radius:999px;padding:6px 12px;font-size:12.5px;color:var(--ink)}
+.rxProjNotes{display:flex;flex-direction:column;gap:6px}
+.rxProjNotes button{text-align:left;border:1px solid var(--line);background:#faf8f2;border-radius:10px;padding:9px 12px;font-size:13px;cursor:pointer;color:var(--ink)}
+.rxProjNotes button:hover{border-color:var(--gold2)}
+.rxProjNotes small{color:var(--muted);margin-left:8px}
+</style>
+<script>
+(function(){
+  if(window.__rx1113)return;window.__rx1113=true;
+  /* 13 空格弹出密码框 */
+  document.addEventListener('keydown',function(ev){
+    var sp=document.getElementById('rxSplash');if(!sp)return;
+    var pin=document.getElementById('rxPin');
+    if((ev.key===' '||ev.key==='Enter')&&pin&&!pin.classList.contains('show')){
+      ev.preventDefault();sp.click();
+    }
+  },true);
+  /* 12 空白新任务自动丢弃 */
+  function pristineTask(x){
+    return x&&!x.done&&(x.name==='新任务'||x.name==='New task'||!x.name)
+      &&!x.due&&!x.startDate&&!(x.detail||'').trim()&&!x.project&&!x.repeat;
+  }
+  function pruneTask(){
+    if(typeof taskIndex==='undefined'||taskIndex==null)return;
+    if(pristineTask(d.tasks[taskIndex])){d.tasks.splice(taskIndex,1);taskIndex=null;save()}
+  }
+  var _newTask=window.newTask;
+  if(_newTask)window.newTask=function(){pruneTask();_newTask()};
+  var _go=window.go;
+  if(_go)window.go=async function(i){if(i!==1)pruneTask();return _go(i)};
+  document.addEventListener('click',function(ev){
+    var b=ev.target.closest&&ev.target.closest('[onclick*="taskIndex="]');
+    if(b&&typeof taskIndex!=='undefined'&&taskIndex!=null&&pristineTask(d.tasks[taskIndex])){
+      var m=/taskIndex=(\d+)/.exec(b.getAttribute('onclick')||'');
+      if(m&&+m[1]!==taskIndex){var keep=+m[1];d.tasks.splice(taskIndex,1);save();
+        b.setAttribute('onclick',b.getAttribute('onclick').replace(/taskIndex=\d+/,'taskIndex='+(keep>taskIndex?keep-1:keep)));}
+    }
+  },true);
+  /* 11 便签关联项目 */
+  window.rxNoteProject=function(sel){
+    var n=d.notes[activeNote];if(!n)return;
+    n.project=sel.value||'';n.updated=new Date().toISOString();save();
+  };
+  window.rxOpenNote=function(i){activeNote=i;go(9)};
+  window.rxDecorate1113=function(){
+    /* 便签编辑器加项目选择 */
+    if(typeof tab!=='undefined'&&tab===9){
+      var ed=document.querySelector('.noteEditor, .richbody');
+      var host=document.querySelector('.noteEditor')||(ed&&ed.parentElement);
+      if(host&&!host.querySelector('.rxNoteProj')&&typeof activeNote!=='undefined'&&activeNote!=null&&d.notes[activeNote]){
+        var cur=d.notes[activeNote].project||'';
+        var div=document.createElement('div');div.className='rxNoteProj';
+        div.innerHTML='<span>关联项目</span><select onchange="rxNoteProject(this)"><option value="">不关联</option>'
+          +d.projects.map(function(p){return '<option value="'+e(p.name)+'"'+(p.name===cur?' selected':'')+'>'+e(p.name)+'</option>'}).join('')
+          +'</select>';
+        host.appendChild(div);
+      }
+    }
+    /* 项目卡背面加便签页签 */
+    document.querySelectorAll('.flipBack,.projBack,[class*=Back]').forEach(function(back){
+      if(back.dataset.rxNotes)return;
+      var tabs=back.querySelectorAll('button');
+      var riskBtn=[].slice.call(tabs).find(function(b){return /风险|Risks/.test(b.textContent)});
+      if(!riskBtn)return;
+      back.dataset.rxNotes='1';
+      var nameEl=back.querySelector('h3,h2,b,strong');
+      var pname=nameEl?nameEl.textContent.trim():'';
+      var notes=d.notes.map(function(n,i){return{n:n,i:i}}).filter(function(x){return x.n.project&&x.n.project===pname});
+      var btn=document.createElement('button');btn.type='button';
+      btn.className=riskBtn.className;btn.textContent='便签 '+notes.length;
+      riskBtn.parentElement.appendChild(btn);
+      btn.addEventListener('click',function(ev){
+        ev.stopPropagation();
+        var pane=back.querySelector('.rxProjNotes');
+        if(pane){pane.remove();return}
+        pane=document.createElement('div');pane.className='rxProjNotes';
+        pane.innerHTML=notes.length?notes.map(function(x){
+          return '<button type="button" onclick="event.stopPropagation();rxOpenNote('+x.i+')">'+e(x.n.title||'新便签')
+            +'<small>'+String(x.n.updated||'').slice(0,10)+'</small></button>';
+        }).join(''):'<small style="color:var(--muted)">还没有关联便签，去随手便签里给便签选这个项目。</small>';
+        back.appendChild(pane);
+      });
+    });
+  };
+})();
+</script>
+<style>
+.rxLocal{margin:0 0 18px}
+.rxLocalHead{display:flex;align-items:center;gap:10px;margin:4px 0 12px}
+.rxLocalHead b{font-family:Georgia,'宋体',serif;font-size:16px}
+.rxLocalHead span{font-size:12px;color:var(--muted)}
+.rxLocalAdd{margin-left:auto;border:1px dashed var(--gold2);background:#fbf7ec;color:#8a6d2f;border-radius:999px;padding:7px 16px;font-size:13px;cursor:pointer}
+.rxLocalGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.rxLocalCard{border:1px solid var(--line);border-radius:16px;padding:16px;background:var(--surface)}
+.rxLocalCard b{display:block;font-size:14px;word-break:break-all;margin-bottom:4px}
+.rxLocalCard small{color:var(--muted);font-size:12px}
+.rxLocalBtns{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.rxLocalBtns button{border:1px solid var(--line2);background:var(--surface);border-radius:999px;padding:6px 14px;font-size:12.5px;cursor:pointer;color:var(--ink)}
+.rxLocalBtns .open{background:#262420!important;color:#f3efe6!important;border-color:#262420!important}
+.rxLocalEmpty{border:1px dashed var(--line2);border-radius:16px;padding:20px;text-align:center;color:var(--muted);font-size:13px}
+</style>
+<script>
+(function(){
+  if(window.__rxLocal)return;window.__rxLocal=true;
+  function idb(){return new Promise(function(res,rej){
+    var r=indexedDB.open('roxy-local-shortcuts',1);
+    r.onupgradeneeded=function(){r.result.createObjectStore('files',{keyPath:'id'})};
+    r.onsuccess=function(){res(r.result)};r.onerror=function(){rej(r.error)};
+  })}
+  function tx(mode,fn){return idb().then(function(db){return new Promise(function(res,rej){
+    var t=db.transaction('files',mode),s=t.objectStore('files'),out=fn(s);
+    t.oncomplete=function(){res(out&&out.result)};t.onerror=function(){rej(t.error)};
+  })})}
+  function all(){return tx('readonly',function(s){return s.getAll()})}
+  window.rxLocalAdd=async function(){
+    if(!window.showOpenFilePicker){rxAlert('这个浏览器不支持本地快捷方式，请用电脑上的 Edge 打开工作台。');return}
+    try{
+      var hs=await showOpenFilePicker({multiple:true});
+      for(var i=0;i<hs.length;i++){
+        var h=hs[i];
+        await tx('readwrite',function(s){s.put({id:h.name+'-'+Date.now()+'-'+i,name:h.name,handle:h,added:Date.now()})});
+      }
+      rxLocalDraw();
+    }catch(err){if(err&&err.name!=='AbortError')rxAlert('添加失败：'+err.message)}
+  };
+  async function perm(h,write){
+    var opt={mode:write?'readwrite':'read'};
+    if(await h.queryPermission(opt)==='granted')return true;
+    return await h.requestPermission(opt)==='granted';
+  }
+  window.rxLocalOpen=async function(id){
+    var rows=await all(),row=rows.find(function(r){return r.id===id});if(!row)return;
+    try{
+      if(!await perm(row.handle,false)){rxAlert('没有获得访问许可，无法打开。');return}
+      var f=await row.handle.getFile();
+      var a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click();
+      setTimeout(function(){URL.revokeObjectURL(a.href)},4000);
+      rxAlert('已把「'+f.name+'」交给浏览器打开/下载。\n在 Excel 里改完保存后，回到这里点「写回原文件」，选改好的那份，就会覆盖回桌面原文件。');
+    }catch(err){rxAlert('打开失败：'+err.message+'\n原文件可能被移动或改名了，删掉这个快捷方式重新添加即可。')}
+  };
+  window.rxLocalWrite=async function(id){
+    var rows=await all(),row=rows.find(function(r){return r.id===id});if(!row)return;
+    try{
+      if(!await perm(row.handle,true)){rxAlert('没有获得写入许可。');return}
+      var hs=await showOpenFilePicker({multiple:false});
+      var f=await hs[0].getFile();
+      if(!await rxConfirm('把「'+f.name+'」的内容写回原文件「'+row.name+'」？\n原文件会被覆盖。'))return;
+      var w=await row.handle.createWritable();await w.write(f);await w.close();
+      rxAlert('已写回原文件「'+row.name+'」。');
+    }catch(err){if(err&&err.name!=='AbortError')rxAlert('写回失败：'+err.message)}
+  };
+  window.rxLocalRemove=async function(id){
+    if(!await rxConfirm('移除这个快捷方式？\n只删快捷方式，不动桌面上的原文件。'))return;
+    await tx('readwrite',function(s){s.delete(id)});rxLocalDraw();
+  };
+  window.rxLocalDraw=async function(){
+    var host=document.getElementById('vaultHost');if(!host)return;
+    var box=host.querySelector('.rxLocal');
+    if(!box){box=document.createElement('section');box.className='rxLocal';host.prepend(box)}
+    var rows=[];try{rows=await all()}catch(e){}
+    rows.sort(function(a,b){return b.added-a.added});
+    box.innerHTML='<div class="rxLocalHead"><b>本地快捷方式</b><span>这台电脑上的文件 · 不上传</span>'
+      +'<button class="rxLocalAdd" onclick="rxLocalAdd()">＋ 添加本地文件</button></div>'
+      +(rows.length?'<div class="rxLocalGrid">'+rows.map(function(r){
+          var ext=(r.name.split('.').pop()||'').toUpperCase();
+          return '<div class="rxLocalCard"><b>'+e(r.name)+'</b><small>'+ext+' · 本地文件</small>'
+            +'<div class="rxLocalBtns"><button class="open" onclick="rxLocalOpen(\''+r.id+'\')">打开</button>'
+            +'<button onclick="rxLocalWrite(\''+r.id+'\')">写回原文件</button>'
+            +'<button onclick="rxLocalRemove(\''+r.id+'\')">移除</button></div></div>';
+        }).join('')+'</div>'
+        :'<div class="rxLocalEmpty">还没有本地快捷方式。点「添加本地文件」，选一次桌面上的文件，以后在这里一键打开。</div>');
+  };
+  var _draw=window.rxVaultDraw;
+  if(_draw)window.rxVaultDraw=function(){var r=_draw.apply(this,arguments);setTimeout(rxLocalDraw,60);return r};
 })();
 </script>
 </html>
